@@ -11,16 +11,21 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
 	"syscall"
 	"time"
 
-	"github.com/jorgeloch/expreses_tracker/core/internal/application/user"
+	"github.com/jorgeloch/expreses_tracker/core/internal/application/invoiceimport"
 	"github.com/jorgeloch/expreses_tracker/core/internal/infrastructure/auth"
 	"github.com/jorgeloch/expreses_tracker/core/internal/infrastructure/config"
+	"github.com/jorgeloch/expreses_tracker/core/internal/infrastructure/faturas"
 	"github.com/jorgeloch/expreses_tracker/core/internal/infrastructure/persistence"
+	"github.com/jorgeloch/expreses_tracker/core/internal/infrastructure/progress"
+	"github.com/jorgeloch/expreses_tracker/core/internal/infrastructure/queue"
+	"github.com/jorgeloch/expreses_tracker/core/internal/infrastructure/tempfiles"
 	"github.com/jorgeloch/expreses_tracker/core/internal/presentation/api"
 	v1 "github.com/jorgeloch/expreses_tracker/core/internal/presentation/api/v1"
 	"gorm.io/gorm"
@@ -54,23 +59,55 @@ func run() error {
 		return err
 	}
 
-	router, err := buildRouter(db, cfg)
+	// The import queue lives in memory: what a previous run left unfinished is lost.
+	files, err := tempfiles.NewStore(cfg.Imports.TempDir)
+	if err != nil {
+		return err
+	}
+	if n, err := files.Clean(); err != nil {
+		return err
+	} else if n > 0 {
+		slog.Info("removed leftover uploads", "files", n)
+	}
+	if n, err := (persistence.InvoiceImportRepository{DB: db}).FailInterrupted(ctx, invoiceimport.InterruptedReason); err != nil {
+		return err
+	} else if n > 0 {
+		slog.Warn("invoice imports interrupted by the last shutdown were marked as failed", "imports", n)
+	}
+	pool := queue.NewWorkerPool(cfg.Imports.Workers, cfg.Imports.QueueSize)
+
+	router, err := buildRouter(db, cfg, v1.ImportServices{
+		Parser: faturas.SubprocessParser{
+			Command: cfg.Imports.ParserCommand,
+			Dir:     cfg.Imports.ParserDir,
+			Timeout: cfg.Imports.Timeout,
+		},
+		Queue:    pool,
+		Hub:      progress.NewHub(),
+		Files:    files,
+		MaxBytes: cfg.Imports.MaxBytes,
+	})
 	if err != nil {
 		return err
 	}
 
+	// Requests get a context canceled at shutdown, so open event streams end and
+	// srv.Shutdown doesn't wait for them.
+	requestsCtx, cancelRequests := context.WithCancel(context.Background())
+	defer cancelRequests()
 	srv := &http.Server{
 		Addr:              ":" + cfg.Port,
 		Handler:           router,
+		BaseContext:       func(net.Listener) context.Context { return requestsCtx },
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       60 * time.Second, // invoice uploads need time
-		WriteTimeout:      60 * time.Second,
+		WriteTimeout:      60 * time.Second, // event streams lift it for themselves
 		IdleTimeout:       120 * time.Second,
 	}
 
 	serveErr := make(chan error, 1)
 	go func() {
-		slog.Info("api listening", "port", cfg.Port)
+		slog.Info("api listening", "port", cfg.Port, "importWorkers", cfg.Imports.Workers)
 		serveErr <- srv.ListenAndServe()
 	}()
 
@@ -83,32 +120,46 @@ func run() error {
 		slog.Info("shutting down")
 	}
 
-	shutdownCtx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
-	return srv.Shutdown(shutdownCtx)
+	cancelRequests()
+	httpErr := srv.Shutdown(shutdownCtx)
+	// Queued and running imports get the rest of the grace period; then their parsers are
+	// killed and they are marked as interrupted.
+	if err := pool.Shutdown(shutdownCtx); err != nil {
+		slog.Warn("invoice imports didn't finish before shutdown", "error", err)
+	}
+	return httpErr
 }
 
 // buildRouter wires repositories, auth services and use cases into the HTTP router.
-func buildRouter(db *gorm.DB, cfg config.Config) (http.Handler, error) {
-	users := persistence.UserRepository{DB: db}
-	tx := persistence.TxManager{DB: db}
+func buildRouter(db *gorm.DB, cfg config.Config, imports v1.ImportServices) (http.Handler, error) {
 	hasher := auth.Argon2Hasher{}
-	tokens := auth.JWT{Secret: cfg.JWTSecret, TTL: cfg.JWTTTL}
-
 	dummyHash, err := hasher.Hash("timing-equalizer-not-a-real-password")
 	if err != nil {
 		return nil, err
 	}
 
+	deps := v1.BuildDeps(v1.Repositories{
+		Users:             persistence.UserRepository{DB: db},
+		Banks:             persistence.BankRepository{DB: db},
+		BankAccounts:      persistence.BankAccountRepository{DB: db},
+		Cards:             persistence.CardRepository{DB: db},
+		Expenses:          persistence.ExpenseRepository{DB: db},
+		Incomes:           persistence.IncomeRepository{DB: db},
+		RecurringExpenses: persistence.RecurringExpenseRepository{DB: db},
+		Overrides:         persistence.OccurrenceOverrideRepository{DB: db},
+		InvoiceImports:    persistence.InvoiceImportRepository{DB: db},
+		Tx:                persistence.TxManager{DB: db},
+	}, v1.Services{
+		Hasher:    hasher,
+		Tokens:    auth.JWT{Secret: cfg.JWTSecret, TTL: cfg.JWTTTL},
+		DummyHash: dummyHash,
+		Imports:   imports,
+	})
+
 	return api.NewRouter(api.Deps{
-		V1: v1.Deps{
-			RegisterUser: user.RegisterUser{Users: users, Hasher: hasher, Tokens: tokens, Tx: tx},
-			LoginUser:    user.LoginUser{Users: users, Hasher: hasher, Tokens: tokens, DummyHash: dummyHash},
-			GetMe:        user.GetMe{Users: users},
-			UpdateMe:     user.UpdateMe{Users: users, Tx: tx},
-			DeleteMe:     user.DeleteMe{Users: users, Tx: tx},
-			Tokens:       tokens,
-		},
+		V1:        deps,
 		Health:    func(ctx context.Context) error { return persistence.Ping(ctx, db) },
 		ServeDocs: cfg.DocsEnabled,
 	}), nil

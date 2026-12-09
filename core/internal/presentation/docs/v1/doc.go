@@ -18,5 +18,5 @@
 //	@name						Authorization
 //	@description				Access token from /auth/login, sent as "Bearer <token>".
 //
-//go:generate go run github.com/swaggo/swag/cmd/swag@v1.16.6 init --dir ./,../../api/shared,../../../application/user/dto --generalInfo doc.go --output ./swagger --outputTypes go,json,yaml --instanceName v1 --parseFuncBody
+//go:generate go run github.com/swaggo/swag/cmd/swag@v1.16.6 init --dir ./,../../api/shared,../../../application --generalInfo doc.go --output ./swagger --outputTypes go,json,yaml --instanceName v1 --parseFuncBody
 package v1

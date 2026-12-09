@@ -112,8 +112,3 @@ func userError(err error) error {
 		return err
 	}
 }
-
-// Models lists every GORM model, so tests can check each one against the migrated schema.
-func Models() []any {
-	return []any{&userModel{}}
-}

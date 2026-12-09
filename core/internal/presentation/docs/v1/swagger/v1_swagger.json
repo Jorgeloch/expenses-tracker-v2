@@ -106,6 +106,1504 @@
                 }
             }
         },
+        "/bank-accounts": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "bank-accounts"
+                ],
+                "summary": "List bank accounts",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/definitions/BankAccount"
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    }
+                }
+            },
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "The closing and due days decide which bill (competence) each credit purchase goes to.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "bank-accounts"
+                ],
+                "summary": "Create a bank account",
+                "parameters": [
+                    {
+                        "description": "New account",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/CreateBankAccountRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/BankAccount"
+                        }
+                    },
+                    "400": {
+                        "description": "Malformed JSON",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    },
+                    "422": {
+                        "description": "Unknown bank or invalid days",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    }
+                }
+            }
+        },
+        "/bank-accounts/{id}": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "bank-accounts"
+                ],
+                "summary": "Get a bank account",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Bank account ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/BankAccount"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Soft-deletes the account and its cards. Fails with 409 while expenses or recurring expenses are charged to it.",
+                "tags": [
+                    "bank-accounts"
+                ],
+                "summary": "Delete a bank account",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Bank account ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No Content"
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    },
+                    "409": {
+                        "description": "The account still has expenses",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    }
+                }
+            },
+            "patch": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Omitted fields are kept. Installments already generated keep their competence.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "bank-accounts"
+                ],
+                "summary": "Update a bank account",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Bank account ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Fields to change",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/UpdateBankAccountRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/BankAccount"
+                        }
+                    },
+                    "400": {
+                        "description": "Malformed JSON",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    },
+                    "422": {
+                        "description": "Unprocessable Entity",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    }
+                }
+            }
+        },
+        "/bank-accounts/{id}/cards": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "cards"
+                ],
+                "summary": "List the cards of a bank account",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Bank account ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/definitions/Card"
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    }
+                }
+            },
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "cards"
+                ],
+                "summary": "Create a card",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Bank account ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "New card",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/CreateCardRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/Card"
+                        }
+                    },
+                    "400": {
+                        "description": "Malformed JSON",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    },
+                    "404": {
+                        "description": "Unknown bank account",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    },
+                    "409": {
+                        "description": "The account already has a card with these last digits",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    },
+                    "422": {
+                        "description": "Unprocessable Entity",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    }
+                }
+            }
+        },
+        "/bank-accounts/{id}/invoices": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Queues the PDF and returns at once with the execution ID. Follow the progress at /imports/{executionId}/events (Server-Sent Events) or poll /imports/{executionId}. When competence is left out, the bill month is worked out from the purchase dates.",
+                "consumes": [
+                    "multipart/form-data"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "imports"
+                ],
+                "summary": "Upload an invoice",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Bank account ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "file",
+                        "description": "Invoice PDF",
+                        "name": "file",
+                        "in": "formData",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Bill month (YYYY-MM)",
+                        "name": "competence",
+                        "in": "formData"
+                    }
+                ],
+                "responses": {
+                    "202": {
+                        "description": "Accepted",
+                        "schema": {
+                            "$ref": "#/definitions/InvoiceUpload"
+                        },
+                        "headers": {
+                            "Location": {
+                                "type": "string",
+                                "description": "URL of the import"
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    },
+                    "404": {
+                        "description": "Unknown bank account",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    },
+                    "422": {
+                        "description": "Missing file, not a PDF, too large or invalid competence",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    },
+                    "503": {
+                        "description": "The queue is full; retry later",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    }
+                }
+            }
+        },
+        "/banks": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "banks"
+                ],
+                "summary": "List banks",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/definitions/Bank"
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    }
+                }
+            }
+        },
+        "/cards/{id}": {
+            "delete": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "tags": [
+                    "cards"
+                ],
+                "summary": "Delete a card",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Card ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No Content"
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    }
+                }
+            },
+            "patch": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "cards"
+                ],
+                "summary": "Update a card",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Card ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Fields to change",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/UpdateCardRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/Card"
+                        }
+                    },
+                    "400": {
+                        "description": "Malformed JSON",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    },
+                    "409": {
+                        "description": "The account already has a card with these last digits",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    },
+                    "422": {
+                        "description": "Unprocessable Entity",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    }
+                }
+            }
+        },
+        "/expenses": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "expenses"
+                ],
+                "summary": "List expenses",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "format": "date",
+                        "description": "First purchase date (YYYY-MM-DD)",
+                        "name": "from",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "format": "date",
+                        "description": "Last purchase date (YYYY-MM-DD)",
+                        "name": "to",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Only expenses charged to this bank account",
+                        "name": "bankAccountId",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/definitions/Expense"
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    },
+                    "422": {
+                        "description": "Invalid date",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    }
+                }
+            },
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "CREDIT expenses need bankAccountId (cardId and installments are optional) and are split into installments starting on the bill the date falls in. CASH expenses have none of the three.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "expenses"
+                ],
+                "summary": "Create an expense",
+                "parameters": [
+                    {
+                        "description": "New expense",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/CreateExpenseRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/Expense"
+                        }
+                    },
+                    "400": {
+                        "description": "Malformed JSON",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    },
+                    "404": {
+                        "description": "Unknown bank account or card",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    },
+                    "422": {
+                        "description": "Unprocessable Entity",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    }
+                }
+            }
+        },
+        "/expenses/{id}": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "expenses"
+                ],
+                "summary": "Get an expense",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Expense ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/Expense"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "tags": [
+                    "expenses"
+                ],
+                "summary": "Delete an expense",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Expense ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No Content"
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    }
+                }
+            }
+        },
+        "/imports": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "imports"
+                ],
+                "summary": "List invoice imports",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/definitions/InvoiceImport"
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    }
+                }
+            }
+        },
+        "/imports/{id}": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "imports"
+                ],
+                "summary": "Get an invoice import",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Execution ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/InvoiceImport"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    }
+                }
+            }
+        },
+        "/imports/{id}/confirm": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Adds the MISSING and UNKNOWN_CARD rows at the given positions as invoice expenses (creating the unknown cards), in one transaction. A row k/N becomes the whole purchase with N installments, so the next invoices match it. An import can be confirmed once.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "imports"
+                ],
+                "summary": "Confirm an invoice import",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Execution ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Rows to add",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/ConfirmInvoiceImportRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/InvoiceImport"
+                        }
+                    },
+                    "400": {
+                        "description": "Malformed JSON",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    },
+                    "409": {
+                        "description": "Not CONCLUDED, or already confirmed",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    },
+                    "422": {
+                        "description": "A position isn't an addable row",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    }
+                }
+            }
+        },
+        "/imports/{id}/events": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Server-Sent Events stream. The first `status` event is the current status; one more is sent per change, and the stream ends after the final one (CONCLUDED, FAILED or CONFIRMED, with `final: true`). Comment lines are sent every 15s to keep the connection open. Send the token in the Authorization header (read the stream with fetch; the browser's EventSource can't send headers).",
+                "produces": [
+                    "text/event-stream"
+                ],
+                "tags": [
+                    "imports"
+                ],
+                "summary": "Follow an invoice import",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Execution ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The data of each `status` event",
+                        "schema": {
+                            "$ref": "#/definitions/InvoiceImportProgress"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    }
+                }
+            }
+        },
+        "/incomes": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Standalone incomes dated in the range plus the occurrences of recurring ones. Overrides are applied and skipped occurrences left out. The range can't exceed 10 years.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "incomes"
+                ],
+                "summary": "List income occurrences",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "format": "date",
+                        "description": "First date (YYYY-MM-DD)",
+                        "name": "from",
+                        "in": "query",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "format": "date",
+                        "description": "Last date (YYYY-MM-DD)",
+                        "name": "to",
+                        "in": "query",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/definitions/IncomeOccurrence"
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    },
+                    "422": {
+                        "description": "Missing or invalid range",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    }
+                }
+            },
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Standalone: `recurring: false` with `date`. Recurring: `recurring: true` with `recurrence` (WEEKLY, MONTHLY or YEARLY, every `interval` units from `start`).",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "incomes"
+                ],
+                "summary": "Create an income",
+                "parameters": [
+                    {
+                        "description": "New income",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/CreateIncomeRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/Income"
+                        }
+                    },
+                    "400": {
+                        "description": "Malformed JSON",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    },
+                    "422": {
+                        "description": "Unprocessable Entity",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    }
+                }
+            }
+        },
+        "/incomes/{id}": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "incomes"
+                ],
+                "summary": "Get an income",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Income ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/Income"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "tags": [
+                    "incomes"
+                ],
+                "summary": "Delete an income",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "ID of the income or of any segment of its series",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No Content"
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    }
+                }
+            },
+            "patch": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "With `from`, the series is split: this segment ends the day before and a new segment (returned) starts with the changes; overrides on or after `from` move to it. Without `from` the change is in place, allowed only for a standalone income or a series that has not started yet. Omitted fields are kept.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "incomes"
+                ],
+                "summary": "Update an income",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Income ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "format": "date",
+                        "description": "Change from this date on (YYYY-MM-DD)",
+                        "name": "from",
+                        "in": "query"
+                    },
+                    {
+                        "description": "Fields to change",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/UpdateIncomeRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/Income"
+                        }
+                    },
+                    "400": {
+                        "description": "Malformed JSON",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    },
+                    "422": {
+                        "description": "Unprocessable Entity",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    }
+                }
+            }
+        },
+        "/incomes/{id}/occurrences/{date}": {
+            "put": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "tags": [
+                    "incomes"
+                ],
+                "summary": "Override one occurrence",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Income ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "format": "date",
+                        "description": "Occurrence date (YYYY-MM-DD)",
+                        "name": "date",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Either amount or skipped",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/SetIncomeOccurrenceRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No Content"
+                    },
+                    "400": {
+                        "description": "Malformed JSON",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    },
+                    "422": {
+                        "description": "Not an occurrence, or invalid override",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "tags": [
+                    "incomes"
+                ],
+                "summary": "Remove an occurrence override",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Income ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "format": "date",
+                        "description": "Occurrence date (YYYY-MM-DD)",
+                        "name": "date",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No Content"
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    },
+                    "404": {
+                        "description": "Unknown income or no override on that date",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    }
+                }
+            }
+        },
+        "/incomes/{id}/series": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "incomes"
+                ],
+                "summary": "Get the history of a series",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "ID of any segment of the series",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/definitions/Income"
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    }
+                }
+            }
+        },
+        "/incomes/{id}/stop": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "incomes"
+                ],
+                "summary": "Stop a series",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Income ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Last day of the series",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/StopIncomeRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/Income"
+                        }
+                    },
+                    "400": {
+                        "description": "Malformed JSON",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    },
+                    "422": {
+                        "description": "Unprocessable Entity",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    }
+                }
+            }
+        },
         "/me": {
             "get": {
                 "security": [
@@ -213,9 +1711,762 @@
                     }
                 }
             }
+        },
+        "/recurring-expenses": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "The occurrences of every recurring expense active in the range. Overrides are applied and skipped occurrences left out. The range can't exceed 10 years.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "recurring-expenses"
+                ],
+                "summary": "List recurring expense occurrences",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "format": "date",
+                        "description": "First date (YYYY-MM-DD)",
+                        "name": "from",
+                        "in": "query",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "format": "date",
+                        "description": "Last date (YYYY-MM-DD)",
+                        "name": "to",
+                        "in": "query",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/definitions/RecurringExpenseOccurrence"
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    },
+                    "422": {
+                        "description": "Missing or invalid range",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    }
+                }
+            },
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Optionally charged to a bank account bill (`bankAccountId`, and `cardId` of that account).",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "recurring-expenses"
+                ],
+                "summary": "Create a recurring expense",
+                "parameters": [
+                    {
+                        "description": "New recurring expense",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/CreateRecurringExpenseRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/RecurringExpense"
+                        }
+                    },
+                    "400": {
+                        "description": "Malformed JSON",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    },
+                    "404": {
+                        "description": "Unknown bank account or card",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    },
+                    "422": {
+                        "description": "Unprocessable Entity",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    }
+                }
+            }
+        },
+        "/recurring-expenses/{id}": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "recurring-expenses"
+                ],
+                "summary": "Get a recurring expense",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Recurring expense ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/RecurringExpense"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "tags": [
+                    "recurring-expenses"
+                ],
+                "summary": "Delete a recurring expense",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "ID of the recurring expense or of any segment of its series",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No Content"
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    }
+                }
+            },
+            "patch": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "With `from`, the series is split: this segment ends the day before and a new segment (returned) starts with the changes; overrides on or after `from` move to it. Without `from` the change is in place, allowed only before the series starts. Omitted fields are kept.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "recurring-expenses"
+                ],
+                "summary": "Update a recurring expense",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Recurring expense ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "format": "date",
+                        "description": "Change from this date on (YYYY-MM-DD)",
+                        "name": "from",
+                        "in": "query"
+                    },
+                    {
+                        "description": "Fields to change",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/UpdateRecurringExpenseRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/RecurringExpense"
+                        }
+                    },
+                    "400": {
+                        "description": "Malformed JSON",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    },
+                    "422": {
+                        "description": "Unprocessable Entity",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    }
+                }
+            }
+        },
+        "/recurring-expenses/{id}/occurrences/{date}": {
+            "put": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "tags": [
+                    "recurring-expenses"
+                ],
+                "summary": "Override one occurrence",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Recurring expense ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "format": "date",
+                        "description": "Occurrence date (YYYY-MM-DD)",
+                        "name": "date",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Either amount or skipped",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/SetRecurringExpenseOccurrenceRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No Content"
+                    },
+                    "400": {
+                        "description": "Malformed JSON",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    },
+                    "422": {
+                        "description": "Not an occurrence, or invalid override",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "tags": [
+                    "recurring-expenses"
+                ],
+                "summary": "Remove an occurrence override",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Recurring expense ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "format": "date",
+                        "description": "Occurrence date (YYYY-MM-DD)",
+                        "name": "date",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No Content"
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    },
+                    "404": {
+                        "description": "Unknown recurring expense or no override on that date",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    }
+                }
+            }
+        },
+        "/recurring-expenses/{id}/series": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "recurring-expenses"
+                ],
+                "summary": "Get the history of a series",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "ID of any segment of the series",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/definitions/RecurringExpense"
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    }
+                }
+            }
+        },
+        "/recurring-expenses/{id}/stop": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "recurring-expenses"
+                ],
+                "summary": "Stop a series",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Recurring expense ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Last day of the series",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/StopRecurringExpenseRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/RecurringExpense"
+                        }
+                    },
+                    "400": {
+                        "description": "Malformed JSON",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    },
+                    "422": {
+                        "description": "Unprocessable Entity",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    }
+                }
+            }
         }
     },
     "definitions": {
+        "Bank": {
+            "type": "object",
+            "properties": {
+                "code": {
+                    "type": "string",
+                    "example": "nubank"
+                },
+                "name": {
+                    "type": "string",
+                    "example": "Nubank"
+                }
+            }
+        },
+        "BankAccount": {
+            "type": "object",
+            "properties": {
+                "bankCode": {
+                    "type": "string",
+                    "example": "nubank"
+                },
+                "closingDay": {
+                    "type": "integer",
+                    "example": 1
+                },
+                "dueDay": {
+                    "type": "integer",
+                    "example": 9
+                },
+                "id": {
+                    "type": "string",
+                    "example": "0193a5c2-7d4e-7b1a-9f3c-2b8e4d6a1c01"
+                },
+                "nickname": {
+                    "type": "string",
+                    "example": "Personal"
+                }
+            }
+        },
+        "Card": {
+            "type": "object",
+            "properties": {
+                "bankAccountId": {
+                    "type": "string",
+                    "example": "0193a5c2-7d4e-7b1a-9f3c-2b8e4d6a1c01"
+                },
+                "id": {
+                    "type": "string",
+                    "example": "0193a5c2-7d4e-7b1a-9f3c-2b8e4d6a1c02"
+                },
+                "lastDigits": {
+                    "type": "string",
+                    "example": "9420"
+                },
+                "nickname": {
+                    "type": "string",
+                    "example": "Virtual"
+                }
+            }
+        },
+        "ConfirmInvoiceImportRequest": {
+            "type": "object",
+            "required": [
+                "rows"
+            ],
+            "properties": {
+                "rows": {
+                    "type": "array",
+                    "items": {
+                        "type": "integer"
+                    },
+                    "example": [
+                        0,
+                        1,
+                        4
+                    ]
+                }
+            }
+        },
+        "CreateBankAccountRequest": {
+            "type": "object",
+            "required": [
+                "bankCode",
+                "closingDay",
+                "dueDay"
+            ],
+            "properties": {
+                "bankCode": {
+                    "type": "string",
+                    "example": "nubank"
+                },
+                "closingDay": {
+                    "type": "integer",
+                    "maximum": 31,
+                    "minimum": 1,
+                    "example": 1
+                },
+                "dueDay": {
+                    "type": "integer",
+                    "maximum": 31,
+                    "minimum": 1,
+                    "example": 9
+                },
+                "nickname": {
+                    "type": "string",
+                    "maxLength": 60,
+                    "example": "Personal"
+                }
+            }
+        },
+        "CreateCardRequest": {
+            "type": "object",
+            "required": [
+                "lastDigits"
+            ],
+            "properties": {
+                "lastDigits": {
+                    "type": "string",
+                    "maxLength": 4,
+                    "minLength": 4,
+                    "example": "9420"
+                },
+                "nickname": {
+                    "type": "string",
+                    "maxLength": 60,
+                    "example": "Virtual"
+                }
+            }
+        },
+        "CreateExpenseRequest": {
+            "type": "object",
+            "required": [
+                "amount",
+                "date",
+                "description",
+                "method"
+            ],
+            "properties": {
+                "amount": {
+                    "type": "string",
+                    "example": "100.00"
+                },
+                "bankAccountId": {
+                    "type": "string",
+                    "example": "0193a5c2-7d4e-7b1a-9f3c-2b8e4d6a1c01"
+                },
+                "cardId": {
+                    "type": "string",
+                    "example": "0193a5c2-7d4e-7b1a-9f3c-2b8e4d6a1c02"
+                },
+                "date": {
+                    "type": "string",
+                    "format": "date",
+                    "example": "2026-11-20"
+                },
+                "description": {
+                    "type": "string",
+                    "maxLength": 200,
+                    "example": "Notebook"
+                },
+                "installments": {
+                    "type": "integer",
+                    "maximum": 72,
+                    "minimum": 1,
+                    "example": 3
+                },
+                "kind": {
+                    "type": "string",
+                    "enum": [
+                        "PURCHASE",
+                        "FEE",
+                        "REFUND"
+                    ],
+                    "example": "PURCHASE"
+                },
+                "method": {
+                    "type": "string",
+                    "enum": [
+                        "CASH",
+                        "CREDIT"
+                    ],
+                    "example": "CREDIT"
+                }
+            }
+        },
+        "CreateIncomeRequest": {
+            "type": "object",
+            "required": [
+                "amount",
+                "description"
+            ],
+            "properties": {
+                "amount": {
+                    "type": "string",
+                    "example": "5000.00"
+                },
+                "date": {
+                    "type": "string",
+                    "format": "date",
+                    "example": "2026-11-05"
+                },
+                "description": {
+                    "type": "string",
+                    "maxLength": 200,
+                    "example": "Salary"
+                },
+                "recurrence": {
+                    "$ref": "#/definitions/Recurrence"
+                },
+                "recurring": {
+                    "type": "boolean",
+                    "example": true
+                }
+            }
+        },
+        "CreateRecurringExpenseRequest": {
+            "type": "object",
+            "required": [
+                "amount",
+                "description",
+                "recurrence"
+            ],
+            "properties": {
+                "amount": {
+                    "type": "string",
+                    "example": "1800.00"
+                },
+                "bankAccountId": {
+                    "type": "string",
+                    "example": "0193a5c2-7d4e-7b1a-9f3c-2b8e4d6a1c01"
+                },
+                "cardId": {
+                    "type": "string",
+                    "example": "0193a5c2-7d4e-7b1a-9f3c-2b8e4d6a1c02"
+                },
+                "description": {
+                    "type": "string",
+                    "maxLength": 200,
+                    "example": "Rent"
+                },
+                "recurrence": {
+                    "$ref": "#/definitions/Recurrence"
+                }
+            }
+        },
         "Error": {
             "type": "object",
             "properties": {
@@ -235,6 +2486,347 @@
                 "message": {
                     "type": "string",
                     "example": "validation error: name must be provided"
+                }
+            }
+        },
+        "Expense": {
+            "type": "object",
+            "properties": {
+                "amount": {
+                    "type": "string",
+                    "example": "100.00"
+                },
+                "bankAccountId": {
+                    "type": "string",
+                    "example": "0193a5c2-7d4e-7b1a-9f3c-2b8e4d6a1c01"
+                },
+                "cardId": {
+                    "type": "string",
+                    "example": "0193a5c2-7d4e-7b1a-9f3c-2b8e4d6a1c02"
+                },
+                "date": {
+                    "type": "string",
+                    "format": "date",
+                    "example": "2026-11-20"
+                },
+                "description": {
+                    "type": "string",
+                    "example": "Notebook"
+                },
+                "id": {
+                    "type": "string",
+                    "example": "0193a5c2-7d4e-7b1a-9f3c-2b8e4d6a1c03"
+                },
+                "installments": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/Installment"
+                    }
+                },
+                "kind": {
+                    "type": "string",
+                    "enum": [
+                        "PURCHASE",
+                        "FEE",
+                        "REFUND"
+                    ],
+                    "example": "PURCHASE"
+                },
+                "method": {
+                    "type": "string",
+                    "enum": [
+                        "CASH",
+                        "CREDIT"
+                    ],
+                    "example": "CREDIT"
+                },
+                "source": {
+                    "type": "string",
+                    "enum": [
+                        "MANUAL",
+                        "INVOICE"
+                    ],
+                    "example": "MANUAL"
+                },
+                "sourceImportId": {
+                    "description": "SourceImportID is the invoice import that added the expense (source INVOICE).",
+                    "type": "string",
+                    "example": "0193a5c2-7d4e-7b1a-9f3c-2b8e4d6a1c10"
+                }
+            }
+        },
+        "Income": {
+            "type": "object",
+            "properties": {
+                "amount": {
+                    "type": "string",
+                    "example": "5000.00"
+                },
+                "date": {
+                    "type": "string",
+                    "format": "date",
+                    "example": "2026-11-05"
+                },
+                "description": {
+                    "type": "string",
+                    "example": "Salary"
+                },
+                "id": {
+                    "type": "string",
+                    "example": "0193a5c2-7d4e-7b1a-9f3c-2b8e4d6a1c04"
+                },
+                "recurrence": {
+                    "$ref": "#/definitions/Recurrence"
+                },
+                "recurring": {
+                    "type": "boolean",
+                    "example": true
+                },
+                "seriesId": {
+                    "type": "string",
+                    "example": "0193a5c2-7d4e-7b1a-9f3c-2b8e4d6a1c04"
+                }
+            }
+        },
+        "IncomeOccurrence": {
+            "type": "object",
+            "properties": {
+                "amount": {
+                    "type": "string",
+                    "example": "5000.00"
+                },
+                "date": {
+                    "type": "string",
+                    "format": "date",
+                    "example": "2026-12-05"
+                },
+                "description": {
+                    "type": "string",
+                    "example": "Salary"
+                },
+                "incomeId": {
+                    "type": "string",
+                    "example": "0193a5c2-7d4e-7b1a-9f3c-2b8e4d6a1c04"
+                },
+                "overridden": {
+                    "description": "Overridden is true when this occurrence's amount was changed on its own.",
+                    "type": "boolean",
+                    "example": false
+                },
+                "recurring": {
+                    "type": "boolean",
+                    "example": true
+                },
+                "seriesId": {
+                    "type": "string",
+                    "example": "0193a5c2-7d4e-7b1a-9f3c-2b8e4d6a1c04"
+                }
+            }
+        },
+        "Installment": {
+            "type": "object",
+            "properties": {
+                "amount": {
+                    "type": "string",
+                    "example": "33.34"
+                },
+                "competence": {
+                    "type": "string",
+                    "example": "2026-12"
+                },
+                "number": {
+                    "type": "integer",
+                    "example": 1
+                },
+                "total": {
+                    "type": "integer",
+                    "example": 3
+                }
+            }
+        },
+        "InvoiceImport": {
+            "type": "object",
+            "properties": {
+                "bankAccountId": {
+                    "type": "string",
+                    "example": "0193a5c2-7d4e-7b1a-9f3c-2b8e4d6a1c01"
+                },
+                "competence": {
+                    "description": "Competence is the bill month the rows were matched against.",
+                    "type": "string",
+                    "example": "2026-11"
+                },
+                "error": {
+                    "description": "Error says why the import failed.",
+                    "type": "string",
+                    "example": "this invoice is from inter, but the bank account is at nubank"
+                },
+                "extras": {
+                    "description": "Extras are stored on this bill but missing from the invoice. They are never deleted.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/InvoiceRow"
+                    }
+                },
+                "fileName": {
+                    "type": "string",
+                    "example": "Nubank_2026-11-08.pdf"
+                },
+                "id": {
+                    "type": "string",
+                    "example": "0193a5c2-7d4e-7b1a-9f3c-2b8e4d6a1c10"
+                },
+                "rows": {
+                    "description": "Rows are the invoice's transactions, in its order.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/InvoiceRow"
+                    }
+                },
+                "status": {
+                    "type": "string",
+                    "enum": [
+                        "QUEUED",
+                        "EXTRACTING",
+                        "PROCESSING",
+                        "CONCLUDED",
+                        "CONFIRMED",
+                        "FAILED"
+                    ],
+                    "example": "CONCLUDED"
+                },
+                "summary": {
+                    "$ref": "#/definitions/InvoiceImportSummary"
+                },
+                "uploadedAt": {
+                    "type": "string",
+                    "format": "date-time",
+                    "example": "2026-12-08T14:03:00Z"
+                }
+            }
+        },
+        "InvoiceImportProgress": {
+            "type": "object",
+            "properties": {
+                "error": {
+                    "type": "string"
+                },
+                "executionId": {
+                    "type": "string",
+                    "example": "0193a5c2-7d4e-7b1a-9f3c-2b8e4d6a1c10"
+                },
+                "final": {
+                    "type": "boolean",
+                    "example": false
+                },
+                "status": {
+                    "type": "string",
+                    "enum": [
+                        "QUEUED",
+                        "EXTRACTING",
+                        "PROCESSING",
+                        "CONCLUDED",
+                        "CONFIRMED",
+                        "FAILED"
+                    ],
+                    "example": "EXTRACTING"
+                }
+            }
+        },
+        "InvoiceImportSummary": {
+            "type": "object",
+            "properties": {
+                "extra": {
+                    "type": "integer",
+                    "example": 1
+                },
+                "matched": {
+                    "type": "integer",
+                    "example": 12
+                },
+                "missing": {
+                    "type": "integer",
+                    "example": 30
+                },
+                "unknownCard": {
+                    "type": "integer",
+                    "example": 2
+                }
+            }
+        },
+        "InvoiceRow": {
+            "type": "object",
+            "properties": {
+                "amount": {
+                    "type": "string",
+                    "example": "236.84"
+                },
+                "cardDigits": {
+                    "description": "CardDigits is empty for rows that belong to no card (Pix on credit, interest).",
+                    "type": "string",
+                    "example": "9420"
+                },
+                "cardId": {
+                    "type": "string",
+                    "example": "0193a5c2-7d4e-7b1a-9f3c-2b8e4d6a1c02"
+                },
+                "date": {
+                    "type": "string",
+                    "format": "date",
+                    "example": "2026-10-12"
+                },
+                "description": {
+                    "type": "string",
+                    "example": "Latam Dcp"
+                },
+                "expenseId": {
+                    "description": "ExpenseID is the stored expense of MATCHED and EXTRA rows.",
+                    "type": "string",
+                    "example": "0193a5c2-7d4e-7b1a-9f3c-2b8e4d6a1c03"
+                },
+                "installment": {
+                    "type": "string",
+                    "example": "1/3"
+                },
+                "kind": {
+                    "type": "string",
+                    "enum": [
+                        "PURCHASE",
+                        "FEE",
+                        "REFUND"
+                    ],
+                    "example": "PURCHASE"
+                },
+                "match": {
+                    "type": "string",
+                    "enum": [
+                        "MATCHED",
+                        "MISSING",
+                        "UNKNOWN_CARD",
+                        "EXTRA"
+                    ],
+                    "example": "MISSING"
+                },
+                "position": {
+                    "type": "integer",
+                    "example": 3
+                }
+            }
+        },
+        "InvoiceUpload": {
+            "type": "object",
+            "properties": {
+                "executionId": {
+                    "type": "string",
+                    "example": "0193a5c2-7d4e-7b1a-9f3c-2b8e4d6a1c10"
+                },
+                "status": {
+                    "type": "string",
+                    "enum": [
+                        "QUEUED",
+                        "FAILED"
+                    ],
+                    "example": "QUEUED"
                 }
             }
         },
@@ -264,6 +2856,112 @@
                 },
                 "user": {
                     "$ref": "#/definitions/User"
+                }
+            }
+        },
+        "Recurrence": {
+            "type": "object",
+            "required": [
+                "frequency",
+                "interval",
+                "start"
+            ],
+            "properties": {
+                "end": {
+                    "type": "string",
+                    "format": "date",
+                    "example": "2027-12-31"
+                },
+                "frequency": {
+                    "type": "string",
+                    "enum": [
+                        "WEEKLY",
+                        "MONTHLY",
+                        "YEARLY"
+                    ],
+                    "example": "MONTHLY"
+                },
+                "interval": {
+                    "type": "integer",
+                    "maximum": 100,
+                    "minimum": 1,
+                    "example": 1
+                },
+                "start": {
+                    "type": "string",
+                    "format": "date",
+                    "example": "2026-11-05"
+                }
+            }
+        },
+        "RecurringExpense": {
+            "type": "object",
+            "properties": {
+                "amount": {
+                    "type": "string",
+                    "example": "1800.00"
+                },
+                "bankAccountId": {
+                    "type": "string",
+                    "example": "0193a5c2-7d4e-7b1a-9f3c-2b8e4d6a1c01"
+                },
+                "cardId": {
+                    "type": "string",
+                    "example": "0193a5c2-7d4e-7b1a-9f3c-2b8e4d6a1c02"
+                },
+                "description": {
+                    "type": "string",
+                    "example": "Rent"
+                },
+                "id": {
+                    "type": "string",
+                    "example": "0193a5c2-7d4e-7b1a-9f3c-2b8e4d6a1c05"
+                },
+                "recurrence": {
+                    "$ref": "#/definitions/Recurrence"
+                },
+                "seriesId": {
+                    "type": "string",
+                    "example": "0193a5c2-7d4e-7b1a-9f3c-2b8e4d6a1c05"
+                }
+            }
+        },
+        "RecurringExpenseOccurrence": {
+            "type": "object",
+            "properties": {
+                "amount": {
+                    "type": "string",
+                    "example": "1800.00"
+                },
+                "bankAccountId": {
+                    "type": "string",
+                    "example": "0193a5c2-7d4e-7b1a-9f3c-2b8e4d6a1c01"
+                },
+                "cardId": {
+                    "type": "string",
+                    "example": "0193a5c2-7d4e-7b1a-9f3c-2b8e4d6a1c02"
+                },
+                "date": {
+                    "type": "string",
+                    "format": "date",
+                    "example": "2026-12-10"
+                },
+                "description": {
+                    "type": "string",
+                    "example": "Rent"
+                },
+                "overridden": {
+                    "description": "Overridden is true when this occurrence's amount was changed on its own.",
+                    "type": "boolean",
+                    "example": false
+                },
+                "recurringExpenseId": {
+                    "type": "string",
+                    "example": "0193a5c2-7d4e-7b1a-9f3c-2b8e4d6a1c05"
+                },
+                "seriesId": {
+                    "type": "string",
+                    "example": "0193a5c2-7d4e-7b1a-9f3c-2b8e4d6a1c05"
                 }
             }
         },
@@ -303,12 +3001,151 @@
                 }
             }
         },
+        "SetIncomeOccurrenceRequest": {
+            "type": "object",
+            "properties": {
+                "amount": {
+                    "type": "string",
+                    "example": "6200.00"
+                },
+                "skipped": {
+                    "type": "boolean",
+                    "example": false
+                }
+            }
+        },
+        "SetRecurringExpenseOccurrenceRequest": {
+            "type": "object",
+            "properties": {
+                "amount": {
+                    "type": "string",
+                    "example": "2100.00"
+                },
+                "skipped": {
+                    "type": "boolean",
+                    "example": false
+                }
+            }
+        },
+        "StopIncomeRequest": {
+            "type": "object",
+            "required": [
+                "end"
+            ],
+            "properties": {
+                "end": {
+                    "description": "End is the last day of the series (inclusive).",
+                    "type": "string",
+                    "format": "date",
+                    "example": "2027-06-30"
+                }
+            }
+        },
+        "StopRecurringExpenseRequest": {
+            "type": "object",
+            "required": [
+                "end"
+            ],
+            "properties": {
+                "end": {
+                    "description": "End is the last day of the series (inclusive).",
+                    "type": "string",
+                    "format": "date",
+                    "example": "2027-06-30"
+                }
+            }
+        },
+        "UpdateBankAccountRequest": {
+            "type": "object",
+            "properties": {
+                "closingDay": {
+                    "type": "integer",
+                    "maximum": 31,
+                    "minimum": 1,
+                    "example": 3
+                },
+                "dueDay": {
+                    "type": "integer",
+                    "maximum": 31,
+                    "minimum": 1,
+                    "example": 10
+                },
+                "nickname": {
+                    "type": "string",
+                    "maxLength": 60,
+                    "example": "Business"
+                }
+            }
+        },
+        "UpdateCardRequest": {
+            "type": "object",
+            "properties": {
+                "lastDigits": {
+                    "type": "string",
+                    "maxLength": 4,
+                    "minLength": 4,
+                    "example": "2265"
+                },
+                "nickname": {
+                    "type": "string",
+                    "maxLength": 60,
+                    "example": "Physical"
+                }
+            }
+        },
+        "UpdateIncomeRequest": {
+            "type": "object",
+            "properties": {
+                "amount": {
+                    "type": "string",
+                    "example": "5500.00"
+                },
+                "date": {
+                    "type": "string",
+                    "format": "date",
+                    "example": "2026-11-06"
+                },
+                "description": {
+                    "type": "string",
+                    "maxLength": 200,
+                    "example": "Salary"
+                },
+                "recurrence": {
+                    "$ref": "#/definitions/Recurrence"
+                }
+            }
+        },
         "UpdateMeRequest": {
             "type": "object",
             "properties": {
                 "name": {
                     "type": "string",
                     "example": "Jorge Loch"
+                }
+            }
+        },
+        "UpdateRecurringExpenseRequest": {
+            "type": "object",
+            "properties": {
+                "amount": {
+                    "type": "string",
+                    "example": "1950.00"
+                },
+                "bankAccountId": {
+                    "type": "string",
+                    "example": "0193a5c2-7d4e-7b1a-9f3c-2b8e4d6a1c01"
+                },
+                "cardId": {
+                    "type": "string",
+                    "example": "0193a5c2-7d4e-7b1a-9f3c-2b8e4d6a1c02"
+                },
+                "description": {
+                    "type": "string",
+                    "maxLength": 200,
+                    "example": "Rent"
+                },
+                "recurrence": {
+                    "$ref": "#/definitions/Recurrence"
                 }
             }
         },

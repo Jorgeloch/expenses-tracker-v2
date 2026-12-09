@@ -12,13 +12,15 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jorgeloch/expreses_tracker/core/internal/application/actor"
 	"github.com/jorgeloch/expreses_tracker/core/internal/domain/entity"
 	"github.com/jorgeloch/expreses_tracker/core/internal/infrastructure/persistence"
 	"gorm.io/gorm"
 	"gorm.io/gorm/logger"
 )
 
-// openTestDB connects, migrates and empties the tables, or skips the test.
+// openTestDB connects, migrates and empties the user data tables (not the seeded banks),
+// or skips the test.
 func openTestDB(t *testing.T) *gorm.DB {
 	t.Helper()
 	dsn := os.Getenv("TEST_DATABASE_URL")
@@ -35,7 +37,7 @@ func openTestDB(t *testing.T) *gorm.DB {
 	if err := persistence.Migrate(context.Background(), db); err != nil {
 		t.Fatalf("migrate: %v", err)
 	}
-	if err := db.Exec("TRUNCATE users CASCADE").Error; err != nil {
+	if err := db.Exec("TRUNCATE users, bank_accounts, cards, expenses, installments, incomes, recurring_expenses, occurrence_overrides, invoice_imports, invoice_import_rows CASCADE").Error; err != nil {
 		t.Fatalf("truncate: %v", err)
 	}
 	return db
@@ -73,4 +75,41 @@ func readUserRow(t *testing.T, db *gorm.DB, id uuid.UUID) userRow {
 		t.Fatalf("reading user row: %v", err)
 	}
 	return row
+}
+
+// ownerContext stores a user and returns a context acting as them, for tests of tables
+// that reference users.
+func ownerContext(t *testing.T, db *gorm.DB, email string) (context.Context, entity.User) {
+	t.Helper()
+	u := newTestUser(t, email)
+	ctx := actor.WithUser(context.Background(), u.ID)
+	if err := (persistence.UserRepository{DB: db}).Create(ctx, u); err != nil {
+		t.Fatalf("create user: %v", err)
+	}
+	return ctx, u
+}
+
+// storedAccount stores a Nubank account (closing 1, due 9) for the user.
+func storedAccount(t *testing.T, db *gorm.DB, ctx context.Context, u entity.User) entity.BankAccount {
+	t.Helper()
+	a, err := entity.NewBankAccount(u.ID, "nubank", "Personal", 1, 9)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := (persistence.BankAccountRepository{DB: db}).Create(ctx, a); err != nil {
+		t.Fatalf("create account: %v", err)
+	}
+	return a
+}
+
+func day(y int, m time.Month, d int) time.Time { return time.Date(y, m, d, 0, 0, 0, 0, time.UTC) }
+
+// deletedBy reads deleted_by of a row of any table, deleted or not.
+func deletedBy(t *testing.T, db *gorm.DB, table string, id uuid.UUID) *uuid.UUID {
+	t.Helper()
+	var row struct{ DeletedBy *uuid.UUID }
+	if err := db.Raw("SELECT deleted_by FROM "+table+" WHERE id = ?", id).Scan(&row).Error; err != nil {
+		t.Fatalf("reading %s.deleted_by: %v", table, err)
+	}
+	return row.DeletedBy
 }

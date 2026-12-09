@@ -3,6 +3,7 @@ package user
 import (
 	"context"
 
+	"github.com/jorgeloch/expreses_tracker/core/internal/application/actor"
 	"github.com/jorgeloch/expreses_tracker/core/internal/application/user/dto"
 	"github.com/jorgeloch/expreses_tracker/core/internal/domain/repository"
 )
@@ -15,7 +16,7 @@ type GetMe struct {
 // Execute returns domainerr.ErrUnauthorized if the user no longer exists (e.g. it was
 // deleted while the token was still valid).
 func (uc GetMe) Execute(ctx context.Context) (dto.UserDTO, error) {
-	id, err := currentUserID(ctx)
+	id, err := actor.Require(ctx)
 	if err != nil {
 		return dto.UserDTO{}, err
 	}

@@ -9,7 +9,8 @@ import (
 	"github.com/jorgeloch/expreses_tracker/core/internal/domain/domainerr"
 )
 
-// RespondError maps a domain error category to an HTTP status and writes the error body.
+// RespondError maps a domain error category to an HTTP status (422, 404, 409, 401, 503)
+// and writes the error body.
 //
 // Unknown errors become a 500 with a generic message; the real error is only logged, so
 // internal details (SQL, file paths) never reach the client.
@@ -26,6 +27,9 @@ func RespondError(c *gin.Context, err error) {
 		status, code, message = http.StatusConflict, "conflict", err.Error()
 	case errors.Is(err, domainerr.ErrUnauthorized):
 		status, code, message = http.StatusUnauthorized, "unauthorized", err.Error()
+	case errors.Is(err, domainerr.ErrUnavailable):
+		status, code, message = http.StatusServiceUnavailable, "unavailable", err.Error()
+		c.Header("Retry-After", "60")
 	default:
 		slog.ErrorContext(c.Request.Context(), "request failed",
 			"method", c.Request.Method, "path", c.FullPath(), "error", err)

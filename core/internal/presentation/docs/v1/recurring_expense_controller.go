@@ -1,0 +1,143 @@
+package v1
+
+import "github.com/gin-gonic/gin"
+
+// RecurringExpenseController is the contract of the recurring expense endpoints. Recurring rules are stored,
+// never their occurrences; changes "from a date on" split the series.
+type RecurringExpenseController interface {
+	// Create starts a recurring expense series.
+	//
+	//	@Summary		Create a recurring expense
+	//	@Description	Optionally charged to a bank account bill (`bankAccountId`, and `cardId` of that account).
+	//	@Tags			recurring-expenses
+	//	@Accept			json
+	//	@Produce		json
+	//	@Security		BearerAuth
+	//	@Param			body	body		dto.CreateRecurringExpenseRequestDTO	true	"New recurring expense"
+	//	@Success		201		{object}	dto.RecurringExpenseDTO
+	//	@Failure		400		{object}	shared.ErrorResponse	"Malformed JSON"
+	//	@Failure		401		{object}	shared.ErrorResponse
+	//	@Failure		404		{object}	shared.ErrorResponse	"Unknown bank account or card"
+	//	@Failure		422		{object}	shared.ErrorResponse
+	//	@Router			/recurring-expenses [post]
+	Create(c *gin.Context)
+
+	// List expands every recurring expense occurrence in a date range.
+	//
+	//	@Summary		List recurring expense occurrences
+	//	@Description	The occurrences of every recurring expense active in the range. Overrides are applied and skipped occurrences left out. The range can't exceed 10 years.
+	//	@Tags			recurring-expenses
+	//	@Produce		json
+	//	@Security		BearerAuth
+	//	@Param			from	query		string	true	"First date (YYYY-MM-DD)"	format(date)
+	//	@Param			to		query		string	true	"Last date (YYYY-MM-DD)"	format(date)
+	//	@Success		200		{array}		dto.RecurringExpenseOccurrenceDTO
+	//	@Failure		401		{object}	shared.ErrorResponse
+	//	@Failure		422		{object}	shared.ErrorResponse	"Missing or invalid range"
+	//	@Router			/recurring-expenses [get]
+	List(c *gin.Context)
+
+	// Get returns one recurring expense (one segment of a series).
+	//
+	//	@Summary	Get a recurring expense
+	//	@Tags		recurring-expenses
+	//	@Produce	json
+	//	@Security	BearerAuth
+	//	@Param		id	path		string	true	"Recurring expense ID"
+	//	@Success	200	{object}	dto.RecurringExpenseDTO
+	//	@Failure	401	{object}	shared.ErrorResponse
+	//	@Failure	404	{object}	shared.ErrorResponse
+	//	@Router		/recurring-expenses/{id} [get]
+	Get(c *gin.Context)
+
+	// Series returns every segment of the series, oldest first.
+	//
+	//	@Summary	Get the history of a series
+	//	@Tags		recurring-expenses
+	//	@Produce	json
+	//	@Security	BearerAuth
+	//	@Param		id	path		string	true	"ID of any segment of the series"
+	//	@Success	200	{array}		dto.RecurringExpenseDTO
+	//	@Failure	401	{object}	shared.ErrorResponse
+	//	@Failure	404	{object}	shared.ErrorResponse
+	//	@Router		/recurring-expenses/{id}/series [get]
+	Series(c *gin.Context)
+
+	// Update changes a recurring expense in place or from a date on.
+	//
+	//	@Summary		Update a recurring expense
+	//	@Description	With `from`, the series is split: this segment ends the day before and a new segment (returned) starts with the changes; overrides on or after `from` move to it. Without `from` the change is in place, allowed only before the series starts. Omitted fields are kept.
+	//	@Tags			recurring-expenses
+	//	@Accept			json
+	//	@Produce		json
+	//	@Security		BearerAuth
+	//	@Param			id		path		string						true	"Recurring expense ID"
+	//	@Param			from	query		string						false	"Change from this date on (YYYY-MM-DD)"	format(date)
+	//	@Param			body	body		dto.UpdateRecurringExpenseRequestDTO	true	"Fields to change"
+	//	@Success		200		{object}	dto.RecurringExpenseDTO
+	//	@Failure		400		{object}	shared.ErrorResponse	"Malformed JSON"
+	//	@Failure		401		{object}	shared.ErrorResponse
+	//	@Failure		404		{object}	shared.ErrorResponse
+	//	@Failure		422		{object}	shared.ErrorResponse
+	//	@Router			/recurring-expenses/{id} [patch]
+	Update(c *gin.Context)
+
+	// Stop ends a series on a date, keeping its past.
+	//
+	//	@Summary	Stop a series
+	//	@Tags		recurring-expenses
+	//	@Accept		json
+	//	@Produce	json
+	//	@Security	BearerAuth
+	//	@Param		id		path		string					true	"Recurring expense ID"
+	//	@Param		body	body		dto.StopRecurringExpenseRequestDTO	true	"Last day of the series"
+	//	@Success	200		{object}	dto.RecurringExpenseDTO
+	//	@Failure	400		{object}	shared.ErrorResponse	"Malformed JSON"
+	//	@Failure	401		{object}	shared.ErrorResponse
+	//	@Failure	404		{object}	shared.ErrorResponse
+	//	@Failure	422		{object}	shared.ErrorResponse
+	//	@Router		/recurring-expenses/{id}/stop [post]
+	Stop(c *gin.Context)
+
+	// Delete soft-deletes the whole series and its overrides.
+	//
+	//	@Summary	Delete a recurring expense
+	//	@Tags		recurring-expenses
+	//	@Security	BearerAuth
+	//	@Param		id	path	string	true	"ID of the recurring expense or of any segment of its series"
+	//	@Success	204
+	//	@Failure	401	{object}	shared.ErrorResponse
+	//	@Failure	404	{object}	shared.ErrorResponse
+	//	@Router		/recurring-expenses/{id} [delete]
+	Delete(c *gin.Context)
+
+	// SetOccurrence overrides one occurrence: a new amount, or skipped.
+	//
+	//	@Summary	Override one occurrence
+	//	@Tags		recurring-expenses
+	//	@Accept		json
+	//	@Security	BearerAuth
+	//	@Param		id		path	string								true	"Recurring expense ID"
+	//	@Param		date	path	string								true	"Occurrence date (YYYY-MM-DD)"	format(date)
+	//	@Param		body	body	dto.SetRecurringExpenseOccurrenceRequestDTO	true	"Either amount or skipped"
+	//	@Success	204
+	//	@Failure	400	{object}	shared.ErrorResponse	"Malformed JSON"
+	//	@Failure	401	{object}	shared.ErrorResponse
+	//	@Failure	404	{object}	shared.ErrorResponse
+	//	@Failure	422	{object}	shared.ErrorResponse	"Not an occurrence, or invalid override"
+	//	@Router		/recurring-expenses/{id}/occurrences/{date} [put]
+	SetOccurrence(c *gin.Context)
+
+	// ClearOccurrence removes the override of one occurrence.
+	//
+	//	@Summary	Remove an occurrence override
+	//	@Tags		recurring-expenses
+	//	@Security	BearerAuth
+	//	@Param		id		path	string	true	"Recurring expense ID"
+	//	@Param		date	path	string	true	"Occurrence date (YYYY-MM-DD)"	format(date)
+	//	@Success	204
+	//	@Failure	401	{object}	shared.ErrorResponse
+	//	@Failure	404	{object}	shared.ErrorResponse	"Unknown recurring expense or no override on that date"
+	//	@Router		/recurring-expenses/{id}/occurrences/{date} [delete]
+	ClearOccurrence(c *gin.Context)
+}

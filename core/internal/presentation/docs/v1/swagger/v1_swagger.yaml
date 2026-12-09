@@ -1,5 +1,185 @@
 basePath: /api/v1
 definitions:
+  Bank:
+    properties:
+      code:
+        example: nubank
+        type: string
+      name:
+        example: Nubank
+        type: string
+    type: object
+  BankAccount:
+    properties:
+      bankCode:
+        example: nubank
+        type: string
+      closingDay:
+        example: 1
+        type: integer
+      dueDay:
+        example: 9
+        type: integer
+      id:
+        example: 0193a5c2-7d4e-7b1a-9f3c-2b8e4d6a1c01
+        type: string
+      nickname:
+        example: Personal
+        type: string
+    type: object
+  Card:
+    properties:
+      bankAccountId:
+        example: 0193a5c2-7d4e-7b1a-9f3c-2b8e4d6a1c01
+        type: string
+      id:
+        example: 0193a5c2-7d4e-7b1a-9f3c-2b8e4d6a1c02
+        type: string
+      lastDigits:
+        example: "9420"
+        type: string
+      nickname:
+        example: Virtual
+        type: string
+    type: object
+  ConfirmInvoiceImportRequest:
+    properties:
+      rows:
+        example:
+        - 0
+        - 1
+        - 4
+        items:
+          type: integer
+        type: array
+    required:
+    - rows
+    type: object
+  CreateBankAccountRequest:
+    properties:
+      bankCode:
+        example: nubank
+        type: string
+      closingDay:
+        example: 1
+        maximum: 31
+        minimum: 1
+        type: integer
+      dueDay:
+        example: 9
+        maximum: 31
+        minimum: 1
+        type: integer
+      nickname:
+        example: Personal
+        maxLength: 60
+        type: string
+    required:
+    - bankCode
+    - closingDay
+    - dueDay
+    type: object
+  CreateCardRequest:
+    properties:
+      lastDigits:
+        example: "9420"
+        maxLength: 4
+        minLength: 4
+        type: string
+      nickname:
+        example: Virtual
+        maxLength: 60
+        type: string
+    required:
+    - lastDigits
+    type: object
+  CreateExpenseRequest:
+    properties:
+      amount:
+        example: "100.00"
+        type: string
+      bankAccountId:
+        example: 0193a5c2-7d4e-7b1a-9f3c-2b8e4d6a1c01
+        type: string
+      cardId:
+        example: 0193a5c2-7d4e-7b1a-9f3c-2b8e4d6a1c02
+        type: string
+      date:
+        example: "2026-11-20"
+        format: date
+        type: string
+      description:
+        example: Notebook
+        maxLength: 200
+        type: string
+      installments:
+        example: 3
+        maximum: 72
+        minimum: 1
+        type: integer
+      kind:
+        enum:
+        - PURCHASE
+        - FEE
+        - REFUND
+        example: PURCHASE
+        type: string
+      method:
+        enum:
+        - CASH
+        - CREDIT
+        example: CREDIT
+        type: string
+    required:
+    - amount
+    - date
+    - description
+    - method
+    type: object
+  CreateIncomeRequest:
+    properties:
+      amount:
+        example: "5000.00"
+        type: string
+      date:
+        example: "2026-11-05"
+        format: date
+        type: string
+      description:
+        example: Salary
+        maxLength: 200
+        type: string
+      recurrence:
+        $ref: '#/definitions/Recurrence'
+      recurring:
+        example: true
+        type: boolean
+    required:
+    - amount
+    - description
+    type: object
+  CreateRecurringExpenseRequest:
+    properties:
+      amount:
+        example: "1800.00"
+        type: string
+      bankAccountId:
+        example: 0193a5c2-7d4e-7b1a-9f3c-2b8e4d6a1c01
+        type: string
+      cardId:
+        example: 0193a5c2-7d4e-7b1a-9f3c-2b8e4d6a1c02
+        type: string
+      description:
+        example: Rent
+        maxLength: 200
+        type: string
+      recurrence:
+        $ref: '#/definitions/Recurrence'
+    required:
+    - amount
+    - description
+    - recurrence
+    type: object
   Error:
     properties:
       error:
@@ -14,6 +194,263 @@ definitions:
         type: string
       message:
         example: 'validation error: name must be provided'
+        type: string
+    type: object
+  Expense:
+    properties:
+      amount:
+        example: "100.00"
+        type: string
+      bankAccountId:
+        example: 0193a5c2-7d4e-7b1a-9f3c-2b8e4d6a1c01
+        type: string
+      cardId:
+        example: 0193a5c2-7d4e-7b1a-9f3c-2b8e4d6a1c02
+        type: string
+      date:
+        example: "2026-11-20"
+        format: date
+        type: string
+      description:
+        example: Notebook
+        type: string
+      id:
+        example: 0193a5c2-7d4e-7b1a-9f3c-2b8e4d6a1c03
+        type: string
+      installments:
+        items:
+          $ref: '#/definitions/Installment'
+        type: array
+      kind:
+        enum:
+        - PURCHASE
+        - FEE
+        - REFUND
+        example: PURCHASE
+        type: string
+      method:
+        enum:
+        - CASH
+        - CREDIT
+        example: CREDIT
+        type: string
+      source:
+        enum:
+        - MANUAL
+        - INVOICE
+        example: MANUAL
+        type: string
+      sourceImportId:
+        description: SourceImportID is the invoice import that added the expense (source
+          INVOICE).
+        example: 0193a5c2-7d4e-7b1a-9f3c-2b8e4d6a1c10
+        type: string
+    type: object
+  Income:
+    properties:
+      amount:
+        example: "5000.00"
+        type: string
+      date:
+        example: "2026-11-05"
+        format: date
+        type: string
+      description:
+        example: Salary
+        type: string
+      id:
+        example: 0193a5c2-7d4e-7b1a-9f3c-2b8e4d6a1c04
+        type: string
+      recurrence:
+        $ref: '#/definitions/Recurrence'
+      recurring:
+        example: true
+        type: boolean
+      seriesId:
+        example: 0193a5c2-7d4e-7b1a-9f3c-2b8e4d6a1c04
+        type: string
+    type: object
+  IncomeOccurrence:
+    properties:
+      amount:
+        example: "5000.00"
+        type: string
+      date:
+        example: "2026-12-05"
+        format: date
+        type: string
+      description:
+        example: Salary
+        type: string
+      incomeId:
+        example: 0193a5c2-7d4e-7b1a-9f3c-2b8e4d6a1c04
+        type: string
+      overridden:
+        description: Overridden is true when this occurrence's amount was changed
+          on its own.
+        example: false
+        type: boolean
+      recurring:
+        example: true
+        type: boolean
+      seriesId:
+        example: 0193a5c2-7d4e-7b1a-9f3c-2b8e4d6a1c04
+        type: string
+    type: object
+  Installment:
+    properties:
+      amount:
+        example: "33.34"
+        type: string
+      competence:
+        example: 2026-12
+        type: string
+      number:
+        example: 1
+        type: integer
+      total:
+        example: 3
+        type: integer
+    type: object
+  InvoiceImport:
+    properties:
+      bankAccountId:
+        example: 0193a5c2-7d4e-7b1a-9f3c-2b8e4d6a1c01
+        type: string
+      competence:
+        description: Competence is the bill month the rows were matched against.
+        example: 2026-11
+        type: string
+      error:
+        description: Error says why the import failed.
+        example: this invoice is from inter, but the bank account is at nubank
+        type: string
+      extras:
+        description: Extras are stored on this bill but missing from the invoice.
+          They are never deleted.
+        items:
+          $ref: '#/definitions/InvoiceRow'
+        type: array
+      fileName:
+        example: Nubank_2026-11-08.pdf
+        type: string
+      id:
+        example: 0193a5c2-7d4e-7b1a-9f3c-2b8e4d6a1c10
+        type: string
+      rows:
+        description: Rows are the invoice's transactions, in its order.
+        items:
+          $ref: '#/definitions/InvoiceRow'
+        type: array
+      status:
+        enum:
+        - QUEUED
+        - EXTRACTING
+        - PROCESSING
+        - CONCLUDED
+        - CONFIRMED
+        - FAILED
+        example: CONCLUDED
+        type: string
+      summary:
+        $ref: '#/definitions/InvoiceImportSummary'
+      uploadedAt:
+        example: "2026-12-08T14:03:00Z"
+        format: date-time
+        type: string
+    type: object
+  InvoiceImportProgress:
+    properties:
+      error:
+        type: string
+      executionId:
+        example: 0193a5c2-7d4e-7b1a-9f3c-2b8e4d6a1c10
+        type: string
+      final:
+        example: false
+        type: boolean
+      status:
+        enum:
+        - QUEUED
+        - EXTRACTING
+        - PROCESSING
+        - CONCLUDED
+        - CONFIRMED
+        - FAILED
+        example: EXTRACTING
+        type: string
+    type: object
+  InvoiceImportSummary:
+    properties:
+      extra:
+        example: 1
+        type: integer
+      matched:
+        example: 12
+        type: integer
+      missing:
+        example: 30
+        type: integer
+      unknownCard:
+        example: 2
+        type: integer
+    type: object
+  InvoiceRow:
+    properties:
+      amount:
+        example: "236.84"
+        type: string
+      cardDigits:
+        description: CardDigits is empty for rows that belong to no card (Pix on credit,
+          interest).
+        example: "9420"
+        type: string
+      cardId:
+        example: 0193a5c2-7d4e-7b1a-9f3c-2b8e4d6a1c02
+        type: string
+      date:
+        example: "2026-10-12"
+        format: date
+        type: string
+      description:
+        example: Latam Dcp
+        type: string
+      expenseId:
+        description: ExpenseID is the stored expense of MATCHED and EXTRA rows.
+        example: 0193a5c2-7d4e-7b1a-9f3c-2b8e4d6a1c03
+        type: string
+      installment:
+        example: 1/3
+        type: string
+      kind:
+        enum:
+        - PURCHASE
+        - FEE
+        - REFUND
+        example: PURCHASE
+        type: string
+      match:
+        enum:
+        - MATCHED
+        - MISSING
+        - UNKNOWN_CARD
+        - EXTRA
+        example: MISSING
+        type: string
+      position:
+        example: 3
+        type: integer
+    type: object
+  InvoiceUpload:
+    properties:
+      executionId:
+        example: 0193a5c2-7d4e-7b1a-9f3c-2b8e4d6a1c10
+        type: string
+      status:
+        enum:
+        - QUEUED
+        - FAILED
+        example: QUEUED
         type: string
     type: object
   LoginRequest:
@@ -35,6 +472,86 @@ definitions:
         type: string
       user:
         $ref: '#/definitions/User'
+    type: object
+  Recurrence:
+    properties:
+      end:
+        example: "2027-12-31"
+        format: date
+        type: string
+      frequency:
+        enum:
+        - WEEKLY
+        - MONTHLY
+        - YEARLY
+        example: MONTHLY
+        type: string
+      interval:
+        example: 1
+        maximum: 100
+        minimum: 1
+        type: integer
+      start:
+        example: "2026-11-05"
+        format: date
+        type: string
+    required:
+    - frequency
+    - interval
+    - start
+    type: object
+  RecurringExpense:
+    properties:
+      amount:
+        example: "1800.00"
+        type: string
+      bankAccountId:
+        example: 0193a5c2-7d4e-7b1a-9f3c-2b8e4d6a1c01
+        type: string
+      cardId:
+        example: 0193a5c2-7d4e-7b1a-9f3c-2b8e4d6a1c02
+        type: string
+      description:
+        example: Rent
+        type: string
+      id:
+        example: 0193a5c2-7d4e-7b1a-9f3c-2b8e4d6a1c05
+        type: string
+      recurrence:
+        $ref: '#/definitions/Recurrence'
+      seriesId:
+        example: 0193a5c2-7d4e-7b1a-9f3c-2b8e4d6a1c05
+        type: string
+    type: object
+  RecurringExpenseOccurrence:
+    properties:
+      amount:
+        example: "1800.00"
+        type: string
+      bankAccountId:
+        example: 0193a5c2-7d4e-7b1a-9f3c-2b8e4d6a1c01
+        type: string
+      cardId:
+        example: 0193a5c2-7d4e-7b1a-9f3c-2b8e4d6a1c02
+        type: string
+      date:
+        example: "2026-12-10"
+        format: date
+        type: string
+      description:
+        example: Rent
+        type: string
+      overridden:
+        description: Overridden is true when this occurrence's amount was changed
+          on its own.
+        example: false
+        type: boolean
+      recurringExpenseId:
+        example: 0193a5c2-7d4e-7b1a-9f3c-2b8e4d6a1c05
+        type: string
+      seriesId:
+        example: 0193a5c2-7d4e-7b1a-9f3c-2b8e4d6a1c05
+        type: string
     type: object
   RegisterRequest:
     properties:
@@ -62,11 +579,112 @@ definitions:
       user:
         $ref: '#/definitions/User'
     type: object
+  SetIncomeOccurrenceRequest:
+    properties:
+      amount:
+        example: "6200.00"
+        type: string
+      skipped:
+        example: false
+        type: boolean
+    type: object
+  SetRecurringExpenseOccurrenceRequest:
+    properties:
+      amount:
+        example: "2100.00"
+        type: string
+      skipped:
+        example: false
+        type: boolean
+    type: object
+  StopIncomeRequest:
+    properties:
+      end:
+        description: End is the last day of the series (inclusive).
+        example: "2027-06-30"
+        format: date
+        type: string
+    required:
+    - end
+    type: object
+  StopRecurringExpenseRequest:
+    properties:
+      end:
+        description: End is the last day of the series (inclusive).
+        example: "2027-06-30"
+        format: date
+        type: string
+    required:
+    - end
+    type: object
+  UpdateBankAccountRequest:
+    properties:
+      closingDay:
+        example: 3
+        maximum: 31
+        minimum: 1
+        type: integer
+      dueDay:
+        example: 10
+        maximum: 31
+        minimum: 1
+        type: integer
+      nickname:
+        example: Business
+        maxLength: 60
+        type: string
+    type: object
+  UpdateCardRequest:
+    properties:
+      lastDigits:
+        example: "2265"
+        maxLength: 4
+        minLength: 4
+        type: string
+      nickname:
+        example: Physical
+        maxLength: 60
+        type: string
+    type: object
+  UpdateIncomeRequest:
+    properties:
+      amount:
+        example: "5500.00"
+        type: string
+      date:
+        example: "2026-11-06"
+        format: date
+        type: string
+      description:
+        example: Salary
+        maxLength: 200
+        type: string
+      recurrence:
+        $ref: '#/definitions/Recurrence'
+    type: object
   UpdateMeRequest:
     properties:
       name:
         example: Jorge Loch
         type: string
+    type: object
+  UpdateRecurringExpenseRequest:
+    properties:
+      amount:
+        example: "1950.00"
+        type: string
+      bankAccountId:
+        example: 0193a5c2-7d4e-7b1a-9f3c-2b8e4d6a1c01
+        type: string
+      cardId:
+        example: 0193a5c2-7d4e-7b1a-9f3c-2b8e4d6a1c02
+        type: string
+      description:
+        example: Rent
+        maxLength: 200
+        type: string
+      recurrence:
+        $ref: '#/definitions/Recurrence'
     type: object
   User:
     properties:
@@ -153,6 +771,982 @@ paths:
       summary: Register
       tags:
       - auth
+  /bank-accounts:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/BankAccount'
+            type: array
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/Error'
+      security:
+      - BearerAuth: []
+      summary: List bank accounts
+      tags:
+      - bank-accounts
+    post:
+      consumes:
+      - application/json
+      description: The closing and due days decide which bill (competence) each credit
+        purchase goes to.
+      parameters:
+      - description: New account
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/CreateBankAccountRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/BankAccount'
+        "400":
+          description: Malformed JSON
+          schema:
+            $ref: '#/definitions/Error'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/Error'
+        "422":
+          description: Unknown bank or invalid days
+          schema:
+            $ref: '#/definitions/Error'
+      security:
+      - BearerAuth: []
+      summary: Create a bank account
+      tags:
+      - bank-accounts
+  /bank-accounts/{id}:
+    delete:
+      description: Soft-deletes the account and its cards. Fails with 409 while expenses
+        or recurring expenses are charged to it.
+      parameters:
+      - description: Bank account ID
+        in: path
+        name: id
+        required: true
+        type: string
+      responses:
+        "204":
+          description: No Content
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/Error'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/Error'
+        "409":
+          description: The account still has expenses
+          schema:
+            $ref: '#/definitions/Error'
+      security:
+      - BearerAuth: []
+      summary: Delete a bank account
+      tags:
+      - bank-accounts
+    get:
+      parameters:
+      - description: Bank account ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/BankAccount'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/Error'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/Error'
+      security:
+      - BearerAuth: []
+      summary: Get a bank account
+      tags:
+      - bank-accounts
+    patch:
+      consumes:
+      - application/json
+      description: Omitted fields are kept. Installments already generated keep their
+        competence.
+      parameters:
+      - description: Bank account ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Fields to change
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/UpdateBankAccountRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/BankAccount'
+        "400":
+          description: Malformed JSON
+          schema:
+            $ref: '#/definitions/Error'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/Error'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/Error'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/Error'
+      security:
+      - BearerAuth: []
+      summary: Update a bank account
+      tags:
+      - bank-accounts
+  /bank-accounts/{id}/cards:
+    get:
+      parameters:
+      - description: Bank account ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/Card'
+            type: array
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/Error'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/Error'
+      security:
+      - BearerAuth: []
+      summary: List the cards of a bank account
+      tags:
+      - cards
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Bank account ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: New card
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/CreateCardRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/Card'
+        "400":
+          description: Malformed JSON
+          schema:
+            $ref: '#/definitions/Error'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/Error'
+        "404":
+          description: Unknown bank account
+          schema:
+            $ref: '#/definitions/Error'
+        "409":
+          description: The account already has a card with these last digits
+          schema:
+            $ref: '#/definitions/Error'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/Error'
+      security:
+      - BearerAuth: []
+      summary: Create a card
+      tags:
+      - cards
+  /bank-accounts/{id}/invoices:
+    post:
+      consumes:
+      - multipart/form-data
+      description: Queues the PDF and returns at once with the execution ID. Follow
+        the progress at /imports/{executionId}/events (Server-Sent Events) or poll
+        /imports/{executionId}. When competence is left out, the bill month is worked
+        out from the purchase dates.
+      parameters:
+      - description: Bank account ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Invoice PDF
+        in: formData
+        name: file
+        required: true
+        type: file
+      - description: Bill month (YYYY-MM)
+        in: formData
+        name: competence
+        type: string
+      produces:
+      - application/json
+      responses:
+        "202":
+          description: Accepted
+          headers:
+            Location:
+              description: URL of the import
+              type: string
+          schema:
+            $ref: '#/definitions/InvoiceUpload'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/Error'
+        "404":
+          description: Unknown bank account
+          schema:
+            $ref: '#/definitions/Error'
+        "422":
+          description: Missing file, not a PDF, too large or invalid competence
+          schema:
+            $ref: '#/definitions/Error'
+        "503":
+          description: The queue is full; retry later
+          schema:
+            $ref: '#/definitions/Error'
+      security:
+      - BearerAuth: []
+      summary: Upload an invoice
+      tags:
+      - imports
+  /banks:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/Bank'
+            type: array
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/Error'
+      security:
+      - BearerAuth: []
+      summary: List banks
+      tags:
+      - banks
+  /cards/{id}:
+    delete:
+      parameters:
+      - description: Card ID
+        in: path
+        name: id
+        required: true
+        type: string
+      responses:
+        "204":
+          description: No Content
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/Error'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/Error'
+      security:
+      - BearerAuth: []
+      summary: Delete a card
+      tags:
+      - cards
+    patch:
+      consumes:
+      - application/json
+      parameters:
+      - description: Card ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Fields to change
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/UpdateCardRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/Card'
+        "400":
+          description: Malformed JSON
+          schema:
+            $ref: '#/definitions/Error'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/Error'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/Error'
+        "409":
+          description: The account already has a card with these last digits
+          schema:
+            $ref: '#/definitions/Error'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/Error'
+      security:
+      - BearerAuth: []
+      summary: Update a card
+      tags:
+      - cards
+  /expenses:
+    get:
+      parameters:
+      - description: First purchase date (YYYY-MM-DD)
+        format: date
+        in: query
+        name: from
+        type: string
+      - description: Last purchase date (YYYY-MM-DD)
+        format: date
+        in: query
+        name: to
+        type: string
+      - description: Only expenses charged to this bank account
+        in: query
+        name: bankAccountId
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/Expense'
+            type: array
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/Error'
+        "422":
+          description: Invalid date
+          schema:
+            $ref: '#/definitions/Error'
+      security:
+      - BearerAuth: []
+      summary: List expenses
+      tags:
+      - expenses
+    post:
+      consumes:
+      - application/json
+      description: CREDIT expenses need bankAccountId (cardId and installments are
+        optional) and are split into installments starting on the bill the date falls
+        in. CASH expenses have none of the three.
+      parameters:
+      - description: New expense
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/CreateExpenseRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/Expense'
+        "400":
+          description: Malformed JSON
+          schema:
+            $ref: '#/definitions/Error'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/Error'
+        "404":
+          description: Unknown bank account or card
+          schema:
+            $ref: '#/definitions/Error'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/Error'
+      security:
+      - BearerAuth: []
+      summary: Create an expense
+      tags:
+      - expenses
+  /expenses/{id}:
+    delete:
+      parameters:
+      - description: Expense ID
+        in: path
+        name: id
+        required: true
+        type: string
+      responses:
+        "204":
+          description: No Content
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/Error'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/Error'
+      security:
+      - BearerAuth: []
+      summary: Delete an expense
+      tags:
+      - expenses
+    get:
+      parameters:
+      - description: Expense ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/Expense'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/Error'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/Error'
+      security:
+      - BearerAuth: []
+      summary: Get an expense
+      tags:
+      - expenses
+  /imports:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/InvoiceImport'
+            type: array
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/Error'
+      security:
+      - BearerAuth: []
+      summary: List invoice imports
+      tags:
+      - imports
+  /imports/{id}:
+    get:
+      parameters:
+      - description: Execution ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/InvoiceImport'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/Error'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/Error'
+      security:
+      - BearerAuth: []
+      summary: Get an invoice import
+      tags:
+      - imports
+  /imports/{id}/confirm:
+    post:
+      consumes:
+      - application/json
+      description: Adds the MISSING and UNKNOWN_CARD rows at the given positions as
+        invoice expenses (creating the unknown cards), in one transaction. A row k/N
+        becomes the whole purchase with N installments, so the next invoices match
+        it. An import can be confirmed once.
+      parameters:
+      - description: Execution ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Rows to add
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/ConfirmInvoiceImportRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/InvoiceImport'
+        "400":
+          description: Malformed JSON
+          schema:
+            $ref: '#/definitions/Error'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/Error'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/Error'
+        "409":
+          description: Not CONCLUDED, or already confirmed
+          schema:
+            $ref: '#/definitions/Error'
+        "422":
+          description: A position isn't an addable row
+          schema:
+            $ref: '#/definitions/Error'
+      security:
+      - BearerAuth: []
+      summary: Confirm an invoice import
+      tags:
+      - imports
+  /imports/{id}/events:
+    get:
+      description: 'Server-Sent Events stream. The first `status` event is the current
+        status; one more is sent per change, and the stream ends after the final one
+        (CONCLUDED, FAILED or CONFIRMED, with `final: true`). Comment lines are sent
+        every 15s to keep the connection open. Send the token in the Authorization
+        header (read the stream with fetch; the browser''s EventSource can''t send
+        headers).'
+      parameters:
+      - description: Execution ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - text/event-stream
+      responses:
+        "200":
+          description: The data of each `status` event
+          schema:
+            $ref: '#/definitions/InvoiceImportProgress'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/Error'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/Error'
+      security:
+      - BearerAuth: []
+      summary: Follow an invoice import
+      tags:
+      - imports
+  /incomes:
+    get:
+      description: Standalone incomes dated in the range plus the occurrences of recurring
+        ones. Overrides are applied and skipped occurrences left out. The range can't
+        exceed 10 years.
+      parameters:
+      - description: First date (YYYY-MM-DD)
+        format: date
+        in: query
+        name: from
+        required: true
+        type: string
+      - description: Last date (YYYY-MM-DD)
+        format: date
+        in: query
+        name: to
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/IncomeOccurrence'
+            type: array
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/Error'
+        "422":
+          description: Missing or invalid range
+          schema:
+            $ref: '#/definitions/Error'
+      security:
+      - BearerAuth: []
+      summary: List income occurrences
+      tags:
+      - incomes
+    post:
+      consumes:
+      - application/json
+      description: 'Standalone: `recurring: false` with `date`. Recurring: `recurring:
+        true` with `recurrence` (WEEKLY, MONTHLY or YEARLY, every `interval` units
+        from `start`).'
+      parameters:
+      - description: New income
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/CreateIncomeRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/Income'
+        "400":
+          description: Malformed JSON
+          schema:
+            $ref: '#/definitions/Error'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/Error'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/Error'
+      security:
+      - BearerAuth: []
+      summary: Create an income
+      tags:
+      - incomes
+  /incomes/{id}:
+    delete:
+      parameters:
+      - description: ID of the income or of any segment of its series
+        in: path
+        name: id
+        required: true
+        type: string
+      responses:
+        "204":
+          description: No Content
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/Error'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/Error'
+      security:
+      - BearerAuth: []
+      summary: Delete an income
+      tags:
+      - incomes
+    get:
+      parameters:
+      - description: Income ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/Income'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/Error'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/Error'
+      security:
+      - BearerAuth: []
+      summary: Get an income
+      tags:
+      - incomes
+    patch:
+      consumes:
+      - application/json
+      description: 'With `from`, the series is split: this segment ends the day before
+        and a new segment (returned) starts with the changes; overrides on or after
+        `from` move to it. Without `from` the change is in place, allowed only for
+        a standalone income or a series that has not started yet. Omitted fields are
+        kept.'
+      parameters:
+      - description: Income ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Change from this date on (YYYY-MM-DD)
+        format: date
+        in: query
+        name: from
+        type: string
+      - description: Fields to change
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/UpdateIncomeRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/Income'
+        "400":
+          description: Malformed JSON
+          schema:
+            $ref: '#/definitions/Error'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/Error'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/Error'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/Error'
+      security:
+      - BearerAuth: []
+      summary: Update an income
+      tags:
+      - incomes
+  /incomes/{id}/occurrences/{date}:
+    delete:
+      parameters:
+      - description: Income ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Occurrence date (YYYY-MM-DD)
+        format: date
+        in: path
+        name: date
+        required: true
+        type: string
+      responses:
+        "204":
+          description: No Content
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/Error'
+        "404":
+          description: Unknown income or no override on that date
+          schema:
+            $ref: '#/definitions/Error'
+      security:
+      - BearerAuth: []
+      summary: Remove an occurrence override
+      tags:
+      - incomes
+    put:
+      consumes:
+      - application/json
+      parameters:
+      - description: Income ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Occurrence date (YYYY-MM-DD)
+        format: date
+        in: path
+        name: date
+        required: true
+        type: string
+      - description: Either amount or skipped
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/SetIncomeOccurrenceRequest'
+      responses:
+        "204":
+          description: No Content
+        "400":
+          description: Malformed JSON
+          schema:
+            $ref: '#/definitions/Error'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/Error'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/Error'
+        "422":
+          description: Not an occurrence, or invalid override
+          schema:
+            $ref: '#/definitions/Error'
+      security:
+      - BearerAuth: []
+      summary: Override one occurrence
+      tags:
+      - incomes
+  /incomes/{id}/series:
+    get:
+      parameters:
+      - description: ID of any segment of the series
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/Income'
+            type: array
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/Error'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/Error'
+      security:
+      - BearerAuth: []
+      summary: Get the history of a series
+      tags:
+      - incomes
+  /incomes/{id}/stop:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Income ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Last day of the series
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/StopIncomeRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/Income'
+        "400":
+          description: Malformed JSON
+          schema:
+            $ref: '#/definitions/Error'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/Error'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/Error'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/Error'
+      security:
+      - BearerAuth: []
+      summary: Stop a series
+      tags:
+      - incomes
   /me:
     delete:
       description: 'LGPD right to erasure: anonymizes the name, email and password
@@ -222,6 +1816,338 @@ paths:
       summary: Update my account
       tags:
       - me
+  /recurring-expenses:
+    get:
+      description: The occurrences of every recurring expense active in the range.
+        Overrides are applied and skipped occurrences left out. The range can't exceed
+        10 years.
+      parameters:
+      - description: First date (YYYY-MM-DD)
+        format: date
+        in: query
+        name: from
+        required: true
+        type: string
+      - description: Last date (YYYY-MM-DD)
+        format: date
+        in: query
+        name: to
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/RecurringExpenseOccurrence'
+            type: array
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/Error'
+        "422":
+          description: Missing or invalid range
+          schema:
+            $ref: '#/definitions/Error'
+      security:
+      - BearerAuth: []
+      summary: List recurring expense occurrences
+      tags:
+      - recurring-expenses
+    post:
+      consumes:
+      - application/json
+      description: Optionally charged to a bank account bill (`bankAccountId`, and
+        `cardId` of that account).
+      parameters:
+      - description: New recurring expense
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/CreateRecurringExpenseRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/RecurringExpense'
+        "400":
+          description: Malformed JSON
+          schema:
+            $ref: '#/definitions/Error'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/Error'
+        "404":
+          description: Unknown bank account or card
+          schema:
+            $ref: '#/definitions/Error'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/Error'
+      security:
+      - BearerAuth: []
+      summary: Create a recurring expense
+      tags:
+      - recurring-expenses
+  /recurring-expenses/{id}:
+    delete:
+      parameters:
+      - description: ID of the recurring expense or of any segment of its series
+        in: path
+        name: id
+        required: true
+        type: string
+      responses:
+        "204":
+          description: No Content
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/Error'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/Error'
+      security:
+      - BearerAuth: []
+      summary: Delete a recurring expense
+      tags:
+      - recurring-expenses
+    get:
+      parameters:
+      - description: Recurring expense ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/RecurringExpense'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/Error'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/Error'
+      security:
+      - BearerAuth: []
+      summary: Get a recurring expense
+      tags:
+      - recurring-expenses
+    patch:
+      consumes:
+      - application/json
+      description: 'With `from`, the series is split: this segment ends the day before
+        and a new segment (returned) starts with the changes; overrides on or after
+        `from` move to it. Without `from` the change is in place, allowed only before
+        the series starts. Omitted fields are kept.'
+      parameters:
+      - description: Recurring expense ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Change from this date on (YYYY-MM-DD)
+        format: date
+        in: query
+        name: from
+        type: string
+      - description: Fields to change
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/UpdateRecurringExpenseRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/RecurringExpense'
+        "400":
+          description: Malformed JSON
+          schema:
+            $ref: '#/definitions/Error'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/Error'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/Error'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/Error'
+      security:
+      - BearerAuth: []
+      summary: Update a recurring expense
+      tags:
+      - recurring-expenses
+  /recurring-expenses/{id}/occurrences/{date}:
+    delete:
+      parameters:
+      - description: Recurring expense ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Occurrence date (YYYY-MM-DD)
+        format: date
+        in: path
+        name: date
+        required: true
+        type: string
+      responses:
+        "204":
+          description: No Content
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/Error'
+        "404":
+          description: Unknown recurring expense or no override on that date
+          schema:
+            $ref: '#/definitions/Error'
+      security:
+      - BearerAuth: []
+      summary: Remove an occurrence override
+      tags:
+      - recurring-expenses
+    put:
+      consumes:
+      - application/json
+      parameters:
+      - description: Recurring expense ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Occurrence date (YYYY-MM-DD)
+        format: date
+        in: path
+        name: date
+        required: true
+        type: string
+      - description: Either amount or skipped
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/SetRecurringExpenseOccurrenceRequest'
+      responses:
+        "204":
+          description: No Content
+        "400":
+          description: Malformed JSON
+          schema:
+            $ref: '#/definitions/Error'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/Error'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/Error'
+        "422":
+          description: Not an occurrence, or invalid override
+          schema:
+            $ref: '#/definitions/Error'
+      security:
+      - BearerAuth: []
+      summary: Override one occurrence
+      tags:
+      - recurring-expenses
+  /recurring-expenses/{id}/series:
+    get:
+      parameters:
+      - description: ID of any segment of the series
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/RecurringExpense'
+            type: array
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/Error'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/Error'
+      security:
+      - BearerAuth: []
+      summary: Get the history of a series
+      tags:
+      - recurring-expenses
+  /recurring-expenses/{id}/stop:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Recurring expense ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Last day of the series
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/StopRecurringExpenseRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/RecurringExpense'
+        "400":
+          description: Malformed JSON
+          schema:
+            $ref: '#/definitions/Error'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/Error'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/Error'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/Error'
+      security:
+      - BearerAuth: []
+      summary: Stop a series
+      tags:
+      - recurring-expenses
 securityDefinitions:
   BearerAuth:
     description: Access token from /auth/login, sent as "Bearer <token>".

@@ -16,4 +16,7 @@ type InvoiceRow struct {
 	CardID *valueobject.ID
 	// MatchedExpenseID is the stored expense a MATCHED or EXTRA row refers to.
 	MatchedExpenseID *valueobject.ID
+	// MatchedRecurringExpenseID is set instead when the row is an occurrence of a recurring
+	// expense charged to the account (a subscription).
+	MatchedRecurringExpenseID *valueobject.ID
 }

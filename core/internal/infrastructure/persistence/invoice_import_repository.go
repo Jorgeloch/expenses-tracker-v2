@@ -7,6 +7,7 @@ import (
 
 	"github.com/jorgeloch/expreses_tracker/core/internal/domain/domainerr"
 	"github.com/jorgeloch/expreses_tracker/core/internal/domain/entity"
+	"github.com/jorgeloch/expreses_tracker/core/internal/domain/repository"
 	"github.com/jorgeloch/expreses_tracker/core/internal/domain/valueobject"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
@@ -45,6 +46,8 @@ type invoiceImportRowModel struct {
 	Kind              string
 	CardID            *uuidValue `gorm:"type:uuid"`
 	MatchedExpenseID  *uuidValue `gorm:"type:uuid"`
+	// MatchedRecurringExpenseID is set instead of MatchedExpenseID on subscription rows.
+	MatchedRecurringExpenseID *uuidValue `gorm:"type:uuid"`
 	AuditModel
 }
 
@@ -75,16 +78,17 @@ func newInvoiceImportRowModels(imp entity.InvoiceImport) ([]invoiceImportRowMode
 			return nil, err
 		}
 		m := invoiceImportRowModel{
-			ID:               id.Value,
-			ImportID:         imp.ID.Value,
-			Position:         r.Position,
-			Match:            string(r.Match),
-			Date:             r.Line.Date,
-			AmountCents:      r.Line.Amount.Cents,
-			Description:      r.Line.Description,
-			Kind:             string(r.Line.Kind),
-			CardID:           uuidPtr(r.CardID),
-			MatchedExpenseID: uuidPtr(r.MatchedExpenseID),
+			ID:                        id.Value,
+			ImportID:                  imp.ID.Value,
+			Position:                  r.Position,
+			Match:                     string(r.Match),
+			Date:                      r.Line.Date,
+			AmountCents:               r.Line.Amount.Cents,
+			Description:               r.Line.Description,
+			Kind:                      string(r.Line.Kind),
+			CardID:                    uuidPtr(r.CardID),
+			MatchedExpenseID:          uuidPtr(r.MatchedExpenseID),
+			MatchedRecurringExpenseID: uuidPtr(r.MatchedRecurringExpenseID),
 		}
 		if d := r.Line.CardDigits; d != "" {
 			m.CardDigits = &d
@@ -130,11 +134,12 @@ func (m invoiceImportModel) toEntity(bankCode string) entity.InvoiceImport {
 			line.Installment = &valueobject.InstallmentRef{Number: *r.InstallmentNumber, Total: *r.InstallmentTotal}
 		}
 		imp.Rows[i] = entity.InvoiceRow{
-			Position:         r.Position,
-			Line:             line,
-			Match:            valueobject.MatchStatus(r.Match),
-			CardID:           idPtr(r.CardID),
-			MatchedExpenseID: idPtr(r.MatchedExpenseID),
+			Position:                  r.Position,
+			Line:                      line,
+			Match:                     valueobject.MatchStatus(r.Match),
+			CardID:                    idPtr(r.CardID),
+			MatchedExpenseID:          idPtr(r.MatchedExpenseID),
+			MatchedRecurringExpenseID: idPtr(r.MatchedRecurringExpenseID),
 		}
 	}
 	return imp
@@ -173,18 +178,11 @@ func (r InvoiceImportRepository) FindByID(ctx context.Context, userID, id valueo
 }
 
 // ListByUser implements repository.IInvoiceImportRepository.
-func (r InvoiceImportRepository) ListByUser(ctx context.Context, userID valueobject.ID) ([]entity.InvoiceImport, error) {
+func (r InvoiceImportRepository) ListByUser(ctx context.Context, userID valueobject.ID, page repository.Page) (repository.Paged[entity.InvoiceImport], error) {
 	var models []invoiceImportModel
-	err := conn(ctx, r.DB).Where("user_id = ?", userID.Value).
-		Order("uploaded_at DESC, id DESC").Find(&models).Error
-	if err != nil {
-		return nil, err
-	}
-	out := make([]entity.InvoiceImport, len(models))
-	for i, m := range models {
-		out[i] = m.toEntity("")
-	}
-	return out, nil
+	q := conn(ctx, r.DB).Where("user_id = ?", userID.Value)
+	total, err := findPage(q, "uploaded_at DESC, id DESC", page, nil, &models)
+	return mapPaged(models, total, func(m invoiceImportModel) entity.InvoiceImport { return m.toEntity("") }), err
 }
 
 // Update implements repository.IInvoiceImportRepository. The row only changes when its

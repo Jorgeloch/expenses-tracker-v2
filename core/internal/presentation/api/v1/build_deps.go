@@ -8,6 +8,7 @@ import (
 	"github.com/jorgeloch/expreses_tracker/core/internal/application/expense"
 	"github.com/jorgeloch/expreses_tracker/core/internal/application/income"
 	"github.com/jorgeloch/expreses_tracker/core/internal/application/invoiceimport"
+	"github.com/jorgeloch/expreses_tracker/core/internal/application/projection"
 	"github.com/jorgeloch/expreses_tracker/core/internal/application/recurringexpense"
 	"github.com/jorgeloch/expreses_tracker/core/internal/application/user"
 	"github.com/jorgeloch/expreses_tracker/core/internal/domain/repository"
@@ -116,6 +117,7 @@ func BuildDeps(r Repositories, s Services) Deps {
 			Hub: s.Imports.Hub, Clock: s.Clock, MaxBytes: s.Imports.MaxBytes,
 			Process: invoiceimport.ProcessInvoiceImport{
 				Imports: r.InvoiceImports, Accounts: r.BankAccounts, Cards: r.Cards, Expenses: r.Expenses,
+				Recurring: r.RecurringExpenses, Overrides: r.Overrides,
 				Parser: s.Imports.Parser, Files: s.Imports.Files, Hub: s.Imports.Hub,
 			},
 		},
@@ -125,6 +127,15 @@ func BuildDeps(r Repositories, s Services) Deps {
 		ConfirmInvoiceImport: invoiceimport.ConfirmInvoiceImport{
 			Imports: r.InvoiceImports, Accounts: r.BankAccounts, Cards: r.Cards, Expenses: r.Expenses,
 			Hub: s.Imports.Hub, Tx: r.Tx,
+		},
+
+		GetProjection: projection.GetProjection{
+			Accounts: r.BankAccounts, Expenses: r.Expenses, Incomes: r.Incomes,
+			RecurringExpenses: r.RecurringExpenses, Overrides: r.Overrides, Clock: s.Clock,
+		},
+		GetProjectionMonth: projection.GetProjectionMonth{
+			Accounts: r.BankAccounts, Expenses: r.Expenses, Incomes: r.Incomes,
+			RecurringExpenses: r.RecurringExpenses, Overrides: r.Overrides, Clock: s.Clock,
 		},
 
 		Tokens: s.Tokens,

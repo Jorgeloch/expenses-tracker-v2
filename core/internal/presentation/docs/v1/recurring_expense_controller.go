@@ -14,7 +14,7 @@ type RecurringExpenseController interface {
 	//	@Produce		json
 	//	@Security		BearerAuth
 	//	@Param			body	body		dto.CreateRecurringExpenseRequestDTO	true	"New recurring expense"
-	//	@Success		201		{object}	dto.RecurringExpenseDTO
+	//	@Success		201		{object}	shared.Response{data=dto.RecurringExpenseDTO}
 	//	@Failure		400		{object}	shared.ErrorResponse	"Malformed JSON"
 	//	@Failure		401		{object}	shared.ErrorResponse
 	//	@Failure		404		{object}	shared.ErrorResponse	"Unknown bank account or card"
@@ -31,7 +31,9 @@ type RecurringExpenseController interface {
 	//	@Security		BearerAuth
 	//	@Param			from	query		string	true	"First date (YYYY-MM-DD)"	format(date)
 	//	@Param			to		query		string	true	"Last date (YYYY-MM-DD)"	format(date)
-	//	@Success		200		{array}		dto.RecurringExpenseOccurrenceDTO
+	//	@Param		page		query		int		false		"Page number (default 1)"		minimum(1)
+	//	@Param		pageSize		query		int		false		"Items per page (default 20, at most 100)"		minimum(1)		maximum(100)
+	//	@Success		200		{object}		shared.Response{data=shared.Page{items=[]dto.RecurringExpenseOccurrenceDTO}}
 	//	@Failure		401		{object}	shared.ErrorResponse
 	//	@Failure		422		{object}	shared.ErrorResponse	"Missing or invalid range"
 	//	@Router			/recurring-expenses [get]
@@ -44,7 +46,7 @@ type RecurringExpenseController interface {
 	//	@Produce	json
 	//	@Security	BearerAuth
 	//	@Param		id	path		string	true	"Recurring expense ID"
-	//	@Success	200	{object}	dto.RecurringExpenseDTO
+	//	@Success	200	{object}	shared.Response{data=dto.RecurringExpenseDTO}
 	//	@Failure	401	{object}	shared.ErrorResponse
 	//	@Failure	404	{object}	shared.ErrorResponse
 	//	@Router		/recurring-expenses/{id} [get]
@@ -57,7 +59,9 @@ type RecurringExpenseController interface {
 	//	@Produce	json
 	//	@Security	BearerAuth
 	//	@Param		id	path		string	true	"ID of any segment of the series"
-	//	@Success	200	{array}		dto.RecurringExpenseDTO
+	//	@Param	page	query	int	false	"Page number (default 1)"	minimum(1)
+	//	@Param	pageSize	query	int	false	"Items per page (default 20, at most 100)"	minimum(1)	maximum(100)
+	//	@Success	200	{object}	shared.Response{data=shared.Page{items=[]dto.RecurringExpenseDTO}}
 	//	@Failure	401	{object}	shared.ErrorResponse
 	//	@Failure	404	{object}	shared.ErrorResponse
 	//	@Router		/recurring-expenses/{id}/series [get]
@@ -74,7 +78,7 @@ type RecurringExpenseController interface {
 	//	@Param			id		path		string						true	"Recurring expense ID"
 	//	@Param			from	query		string						false	"Change from this date on (YYYY-MM-DD)"	format(date)
 	//	@Param			body	body		dto.UpdateRecurringExpenseRequestDTO	true	"Fields to change"
-	//	@Success		200		{object}	dto.RecurringExpenseDTO
+	//	@Success		200		{object}	shared.Response{data=dto.RecurringExpenseDTO}
 	//	@Failure		400		{object}	shared.ErrorResponse	"Malformed JSON"
 	//	@Failure		401		{object}	shared.ErrorResponse
 	//	@Failure		404		{object}	shared.ErrorResponse
@@ -91,7 +95,7 @@ type RecurringExpenseController interface {
 	//	@Security	BearerAuth
 	//	@Param		id		path		string					true	"Recurring expense ID"
 	//	@Param		body	body		dto.StopRecurringExpenseRequestDTO	true	"Last day of the series"
-	//	@Success	200		{object}	dto.RecurringExpenseDTO
+	//	@Success	200		{object}	shared.Response{data=dto.RecurringExpenseDTO}
 	//	@Failure	400		{object}	shared.ErrorResponse	"Malformed JSON"
 	//	@Failure	401		{object}	shared.ErrorResponse
 	//	@Failure	404		{object}	shared.ErrorResponse

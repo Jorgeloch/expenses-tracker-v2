@@ -6,6 +6,7 @@ import (
 
 	"github.com/jorgeloch/expreses_tracker/core/internal/application"
 	"github.com/jorgeloch/expreses_tracker/core/internal/application/actor"
+	appdto "github.com/jorgeloch/expreses_tracker/core/internal/application/dto"
 	"github.com/jorgeloch/expreses_tracker/core/internal/application/income/dto"
 	"github.com/jorgeloch/expreses_tracker/core/internal/domain/entity"
 	"github.com/jorgeloch/expreses_tracker/core/internal/domain/repository"
@@ -21,7 +22,20 @@ type ListIncomes struct {
 }
 
 // Execute returns the occurrences ordered by date.
-func (uc ListIncomes) Execute(ctx context.Context, in dto.ListIncomesRequestDTO) ([]dto.IncomeOccurrenceDTO, error) {
+func (uc ListIncomes) Execute(ctx context.Context, in dto.ListIncomesRequestDTO) (appdto.PageDTO[dto.IncomeOccurrenceDTO], error) {
+	page, err := application.ParsePage(in.PageRequestDTO)
+	if err != nil {
+		return appdto.PageDTO[dto.IncomeOccurrenceDTO]{}, err
+	}
+	all, err := uc.occurrences(ctx, in)
+	if err != nil {
+		return appdto.PageDTO[dto.IncomeOccurrenceDTO]{}, err
+	}
+	return application.SlicePage(all, page), nil
+}
+
+// occurrences lists every occurrence of the range; it is bounded by application.MaxRangeYears.
+func (uc ListIncomes) occurrences(ctx context.Context, in dto.ListIncomesRequestDTO) ([]dto.IncomeOccurrenceDTO, error) {
 	userID, err := actor.Require(ctx)
 	if err != nil {
 		return nil, err

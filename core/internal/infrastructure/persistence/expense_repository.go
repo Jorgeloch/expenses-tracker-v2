@@ -135,8 +135,8 @@ func (r ExpenseRepository) FindByID(ctx context.Context, userID, id valueobject.
 }
 
 // ListByUser implements repository.IExpenseRepository.
-func (r ExpenseRepository) ListByUser(ctx context.Context, userID valueobject.ID, f repository.ExpenseFilter) ([]repository.ExpenseWithInstallments, error) {
-	q := r.withInstallments(ctx).Where("user_id = ?", userID.Value)
+func (r ExpenseRepository) ListByUser(ctx context.Context, userID valueobject.ID, f repository.ExpenseFilter, page repository.Page) (repository.Paged[repository.ExpenseWithInstallments], error) {
+	q := conn(ctx, r.DB).Where("user_id = ?", userID.Value)
 	if f.From != nil {
 		q = q.Where("date >= ?", *f.From)
 	}
@@ -147,14 +147,8 @@ func (r ExpenseRepository) ListByUser(ctx context.Context, userID valueobject.ID
 		q = q.Where("bank_account_id = ?", f.BankAccountID.Value)
 	}
 	var models []expenseModel
-	if err := q.Order("date DESC, id DESC").Find(&models).Error; err != nil {
-		return nil, err
-	}
-	out := make([]repository.ExpenseWithInstallments, len(models))
-	for i, m := range models {
-		out[i] = m.toEntity()
-	}
-	return out, nil
+	total, err := findPage(q, "date DESC, id DESC", page, preloadInstallments, &models)
+	return mapPaged(models, total, expenseModel.toEntity), err
 }
 
 // SoftDelete implements repository.IExpenseRepository.
@@ -194,5 +188,10 @@ func (r ExpenseRepository) CountByBankAccount(ctx context.Context, userID, bankA
 }
 
 func (r ExpenseRepository) withInstallments(ctx context.Context) *gorm.DB {
-	return conn(ctx, r.DB).Preload("Installments", func(db *gorm.DB) *gorm.DB { return db.Order("number") })
+	return preloadInstallments(conn(ctx, r.DB))
+}
+
+// preloadInstallments loads each expense's installments, ordered by number.
+func preloadInstallments(q *gorm.DB) *gorm.DB {
+	return q.Preload("Installments", func(db *gorm.DB) *gorm.DB { return db.Order("number") })
 }

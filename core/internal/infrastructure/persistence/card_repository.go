@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"github.com/jorgeloch/expreses_tracker/core/internal/domain/entity"
+	"github.com/jorgeloch/expreses_tracker/core/internal/domain/repository"
 	"github.com/jorgeloch/expreses_tracker/core/internal/domain/valueobject"
 	"gorm.io/gorm"
 )
@@ -66,18 +67,11 @@ func (r CardRepository) FindByID(ctx context.Context, userID, id valueobject.ID)
 }
 
 // ListByBankAccount implements repository.ICardRepository.
-func (r CardRepository) ListByBankAccount(ctx context.Context, userID, bankAccountID valueobject.ID) ([]entity.Card, error) {
+func (r CardRepository) ListByBankAccount(ctx context.Context, userID, bankAccountID valueobject.ID, page repository.Page) (repository.Paged[entity.Card], error) {
 	var models []cardModel
-	err := conn(ctx, r.DB).Where("user_id = ? AND bank_account_id = ?", userID.Value, bankAccountID.Value).
-		Order("last_digits").Find(&models).Error
-	if err != nil {
-		return nil, err
-	}
-	cards := make([]entity.Card, len(models))
-	for i, m := range models {
-		cards[i] = m.toEntity()
-	}
-	return cards, nil
+	q := conn(ctx, r.DB).Where("user_id = ? AND bank_account_id = ?", userID.Value, bankAccountID.Value)
+	total, err := findPage(q, "last_digits, id", page, nil, &models)
+	return mapPaged(models, total, cardModel.toEntity), err
 }
 
 // Update implements repository.ICardRepository.

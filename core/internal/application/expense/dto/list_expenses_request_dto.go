@@ -1,5 +1,7 @@
 package dto
 
+import appdto "github.com/jorgeloch/expreses_tracker/core/internal/application/dto"
+
 // ListExpensesRequestDTO is the input of the ListExpenses use case, read from the query
 // string. Empty fields don't filter.
 type ListExpensesRequestDTO struct {
@@ -7,4 +9,5 @@ type ListExpensesRequestDTO struct {
 	From          string `form:"from"`
 	To            string `form:"to"`
 	BankAccountID string `form:"bankAccountId"`
+	appdto.PageRequestDTO
 }

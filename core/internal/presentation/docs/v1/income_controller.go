@@ -14,7 +14,7 @@ type IncomeController interface {
 	//	@Produce		json
 	//	@Security		BearerAuth
 	//	@Param			body	body		dto.CreateIncomeRequestDTO	true	"New income"
-	//	@Success		201		{object}	dto.IncomeDTO
+	//	@Success		201		{object}	shared.Response{data=dto.IncomeDTO}
 	//	@Failure		400		{object}	shared.ErrorResponse	"Malformed JSON"
 	//	@Failure		401		{object}	shared.ErrorResponse
 	//	@Failure		422		{object}	shared.ErrorResponse
@@ -30,7 +30,9 @@ type IncomeController interface {
 	//	@Security		BearerAuth
 	//	@Param			from	query		string	true	"First date (YYYY-MM-DD)"	format(date)
 	//	@Param			to		query		string	true	"Last date (YYYY-MM-DD)"	format(date)
-	//	@Success		200		{array}		dto.IncomeOccurrenceDTO
+	//	@Param		page		query		int		false		"Page number (default 1)"		minimum(1)
+	//	@Param		pageSize		query		int		false		"Items per page (default 20, at most 100)"		minimum(1)		maximum(100)
+	//	@Success		200		{object}		shared.Response{data=shared.Page{items=[]dto.IncomeOccurrenceDTO}}
 	//	@Failure		401		{object}	shared.ErrorResponse
 	//	@Failure		422		{object}	shared.ErrorResponse	"Missing or invalid range"
 	//	@Router			/incomes [get]
@@ -43,7 +45,7 @@ type IncomeController interface {
 	//	@Produce	json
 	//	@Security	BearerAuth
 	//	@Param		id	path		string	true	"Income ID"
-	//	@Success	200	{object}	dto.IncomeDTO
+	//	@Success	200	{object}	shared.Response{data=dto.IncomeDTO}
 	//	@Failure	401	{object}	shared.ErrorResponse
 	//	@Failure	404	{object}	shared.ErrorResponse
 	//	@Router		/incomes/{id} [get]
@@ -56,7 +58,9 @@ type IncomeController interface {
 	//	@Produce	json
 	//	@Security	BearerAuth
 	//	@Param		id	path		string	true	"ID of any segment of the series"
-	//	@Success	200	{array}		dto.IncomeDTO
+	//	@Param	page	query	int	false	"Page number (default 1)"	minimum(1)
+	//	@Param	pageSize	query	int	false	"Items per page (default 20, at most 100)"	minimum(1)	maximum(100)
+	//	@Success	200	{object}	shared.Response{data=shared.Page{items=[]dto.IncomeDTO}}
 	//	@Failure	401	{object}	shared.ErrorResponse
 	//	@Failure	404	{object}	shared.ErrorResponse
 	//	@Router		/incomes/{id}/series [get]
@@ -73,7 +77,7 @@ type IncomeController interface {
 	//	@Param			id		path		string						true	"Income ID"
 	//	@Param			from	query		string						false	"Change from this date on (YYYY-MM-DD)"	format(date)
 	//	@Param			body	body		dto.UpdateIncomeRequestDTO	true	"Fields to change"
-	//	@Success		200		{object}	dto.IncomeDTO
+	//	@Success		200		{object}	shared.Response{data=dto.IncomeDTO}
 	//	@Failure		400		{object}	shared.ErrorResponse	"Malformed JSON"
 	//	@Failure		401		{object}	shared.ErrorResponse
 	//	@Failure		404		{object}	shared.ErrorResponse
@@ -90,7 +94,7 @@ type IncomeController interface {
 	//	@Security	BearerAuth
 	//	@Param		id		path		string					true	"Income ID"
 	//	@Param		body	body		dto.StopIncomeRequestDTO	true	"Last day of the series"
-	//	@Success	200		{object}	dto.IncomeDTO
+	//	@Success	200		{object}	shared.Response{data=dto.IncomeDTO}
 	//	@Failure	400		{object}	shared.ErrorResponse	"Malformed JSON"
 	//	@Failure	401		{object}	shared.ErrorResponse
 	//	@Failure	404		{object}	shared.ErrorResponse

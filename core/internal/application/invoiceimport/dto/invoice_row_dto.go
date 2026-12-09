@@ -15,4 +15,7 @@ type InvoiceRowDTO struct {
 	CardID      *string `json:"cardId,omitempty" example:"0193a5c2-7d4e-7b1a-9f3c-2b8e4d6a1c02"`
 	// ExpenseID is the stored expense of MATCHED and EXTRA rows.
 	ExpenseID *string `json:"expenseId,omitempty" example:"0193a5c2-7d4e-7b1a-9f3c-2b8e4d6a1c03"`
+	// RecurringExpenseID is set instead of expenseId when the row is a charge of a recurring
+	// expense of the account (a subscription): it is already counted, so it can't be added.
+	RecurringExpenseID *string `json:"recurringExpenseId,omitempty" example:"0193a5c2-7d4e-7b1a-9f3c-2b8e4d6a1c04"`
 } //@name InvoiceRow

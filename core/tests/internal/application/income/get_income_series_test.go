@@ -14,7 +14,7 @@ func TestGetIncomeSeriesFromAnySegment(t *testing.T) {
 	second, _ := f.update.Execute(ctx, dto.UpdateIncomeRequestDTO{ID: s.ID, From: "2026-04-01", Amount: ts.Ptr("5500")})
 	third, _ := f.update.Execute(ctx, dto.UpdateIncomeRequestDTO{ID: second.ID, From: "2026-08-01", Amount: ts.Ptr("6000")})
 
-	series, err := f.series.Execute(ctx, third.ID)
+	series, err := ts.Items(f.series.Execute(ctx, dto.GetIncomeSeriesRequestDTO{ID: third.ID}))
 	if err != nil || len(series) != 3 {
 		t.Fatalf("series = %+v, %v", series, err)
 	}

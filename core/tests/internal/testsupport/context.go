@@ -36,3 +36,23 @@ func MustID(t *testing.T, s string) valueobject.ID {
 	}
 	return id
 }
+
+// MustDate parses a YYYY-MM-DD date or fails the test.
+func MustDate(t *testing.T, s string) time.Time {
+	t.Helper()
+	d, err := valueobject.ParseDate(s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return d
+}
+
+// MustMoney parses a decimal amount ("50.10") or fails the test.
+func MustMoney(t *testing.T, s string) valueobject.Money {
+	t.Helper()
+	m, err := valueobject.ParseMoney(s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return m
+}

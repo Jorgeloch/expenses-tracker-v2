@@ -6,6 +6,7 @@ import (
 
 	"github.com/jorgeloch/expreses_tracker/core/internal/application"
 	"github.com/jorgeloch/expreses_tracker/core/internal/application/actor"
+	appdto "github.com/jorgeloch/expreses_tracker/core/internal/application/dto"
 	"github.com/jorgeloch/expreses_tracker/core/internal/application/recurringexpense/dto"
 	"github.com/jorgeloch/expreses_tracker/core/internal/domain/entity"
 	"github.com/jorgeloch/expreses_tracker/core/internal/domain/repository"
@@ -21,7 +22,20 @@ type ListRecurringExpenses struct {
 }
 
 // Execute returns the occurrences ordered by date.
-func (uc ListRecurringExpenses) Execute(ctx context.Context, in dto.ListRecurringExpensesRequestDTO) ([]dto.RecurringExpenseOccurrenceDTO, error) {
+func (uc ListRecurringExpenses) Execute(ctx context.Context, in dto.ListRecurringExpensesRequestDTO) (appdto.PageDTO[dto.RecurringExpenseOccurrenceDTO], error) {
+	page, err := application.ParsePage(in.PageRequestDTO)
+	if err != nil {
+		return appdto.PageDTO[dto.RecurringExpenseOccurrenceDTO]{}, err
+	}
+	all, err := uc.occurrences(ctx, in)
+	if err != nil {
+		return appdto.PageDTO[dto.RecurringExpenseOccurrenceDTO]{}, err
+	}
+	return application.SlicePage(all, page), nil
+}
+
+// occurrences lists every occurrence of the range; it is bounded by application.MaxRangeYears.
+func (uc ListRecurringExpenses) occurrences(ctx context.Context, in dto.ListRecurringExpensesRequestDTO) ([]dto.RecurringExpenseOccurrenceDTO, error) {
 	userID, err := actor.Require(ctx)
 	if err != nil {
 		return nil, err

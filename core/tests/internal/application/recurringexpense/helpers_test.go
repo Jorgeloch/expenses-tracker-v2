@@ -69,7 +69,7 @@ func (f fixture) rent(t *testing.T, ctx context.Context) dto.RecurringExpenseDTO
 
 func (f fixture) occurrences(t *testing.T, ctx context.Context, from, to string) []dto.RecurringExpenseOccurrenceDTO {
 	t.Helper()
-	out, err := f.list.Execute(ctx, dto.ListRecurringExpensesRequestDTO{From: from, To: to})
+	out, err := ts.Items(f.list.Execute(ctx, dto.ListRecurringExpensesRequestDTO{From: from, To: to}))
 	if err != nil {
 		t.Fatalf("list: %v", err)
 	}

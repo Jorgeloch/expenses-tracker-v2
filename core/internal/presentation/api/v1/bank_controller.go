@@ -5,6 +5,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/jorgeloch/expreses_tracker/core/internal/application/bank"
+	"github.com/jorgeloch/expreses_tracker/core/internal/application/bank/dto"
 	"github.com/jorgeloch/expreses_tracker/core/internal/presentation/api/shared"
 	docs "github.com/jorgeloch/expreses_tracker/core/internal/presentation/docs/v1"
 )
@@ -23,6 +24,10 @@ func NewBankController(deps Deps) BankController {
 
 // List handles GET /banks.
 func (ctl BankController) List(c *gin.Context) {
-	out, err := ctl.listBanks.Execute(c.Request.Context())
+	var req dto.ListBanksRequestDTO
+	if !shared.BindQuery(c, &req) {
+		return
+	}
+	out, err := ctl.listBanks.Execute(c.Request.Context(), req)
 	shared.Respond(c, http.StatusOK, out, err)
 }

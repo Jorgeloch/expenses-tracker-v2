@@ -44,7 +44,11 @@ func (ctl BankAccountController) Create(c *gin.Context) {
 
 // List handles GET /bank-accounts.
 func (ctl BankAccountController) List(c *gin.Context) {
-	out, err := ctl.list.Execute(c.Request.Context())
+	var req dto.ListBankAccountsRequestDTO
+	if !shared.BindQuery(c, &req) {
+		return
+	}
+	out, err := ctl.list.Execute(c.Request.Context(), req)
 	shared.Respond(c, http.StatusOK, out, err)
 }
 

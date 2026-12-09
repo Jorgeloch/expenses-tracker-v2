@@ -60,7 +60,7 @@ func (f fixture) salary(t *testing.T, ctx context.Context) dto.IncomeDTO {
 
 func (f fixture) occurrences(t *testing.T, ctx context.Context, from, to string) []dto.IncomeOccurrenceDTO {
 	t.Helper()
-	out, err := f.list.Execute(ctx, dto.ListIncomesRequestDTO{From: from, To: to})
+	out, err := ts.Items(f.list.Execute(ctx, dto.ListIncomesRequestDTO{From: from, To: to}))
 	if err != nil {
 		t.Fatalf("list: %v", err)
 	}

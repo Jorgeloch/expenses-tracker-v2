@@ -77,7 +77,7 @@ func TestCreateExpenseErrors(t *testing.T) {
 			}
 		})
 	}
-	if list, _ := f.list.Execute(ctx, dto.ListExpensesRequestDTO{}); len(list) != 0 {
+	if list, _ := ts.Items(f.list.Execute(ctx, dto.ListExpensesRequestDTO{})); len(list) != 0 {
 		t.Errorf("failed creates must store nothing, found %d", len(list))
 	}
 }

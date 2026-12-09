@@ -3,8 +3,11 @@ package invoiceimport
 import (
 	"context"
 
+	"github.com/jorgeloch/expreses_tracker/core/internal/application"
 	"github.com/jorgeloch/expreses_tracker/core/internal/application/actor"
+	appdto "github.com/jorgeloch/expreses_tracker/core/internal/application/dto"
 	"github.com/jorgeloch/expreses_tracker/core/internal/application/invoiceimport/dto"
+	"github.com/jorgeloch/expreses_tracker/core/internal/domain/entity"
 	"github.com/jorgeloch/expreses_tracker/core/internal/domain/repository"
 )
 
@@ -14,19 +17,22 @@ type ListInvoiceImports struct {
 }
 
 // Execute lists the imports.
-func (uc ListInvoiceImports) Execute(ctx context.Context) ([]dto.InvoiceImportDTO, error) {
+func (uc ListInvoiceImports) Execute(ctx context.Context, in dto.ListInvoiceImportsRequestDTO) (appdto.PageDTO[dto.InvoiceImportDTO], error) {
+	var none appdto.PageDTO[dto.InvoiceImportDTO]
 	userID, err := actor.Require(ctx)
 	if err != nil {
-		return nil, err
+		return none, err
 	}
-	imports, err := uc.Imports.ListByUser(ctx, userID)
+	page, err := application.ParsePage(in.PageRequestDTO)
 	if err != nil {
-		return nil, err
+		return none, err
 	}
-	out := make([]dto.InvoiceImportDTO, len(imports))
-	for i, imp := range imports {
+	imports, err := uc.Imports.ListByUser(ctx, userID, page.Repository())
+	if err != nil {
+		return none, err
+	}
+	return application.MapPage(imports, page, func(imp entity.InvoiceImport) dto.InvoiceImportDTO {
 		imp.Rows = nil
-		out[i] = toInvoiceImportDTO(imp)
-	}
-	return out, nil
+		return toInvoiceImportDTO(imp)
+	}), nil
 }

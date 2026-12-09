@@ -13,6 +13,7 @@ import (
 	"github.com/jorgeloch/expreses_tracker/core/internal/application/expense"
 	"github.com/jorgeloch/expreses_tracker/core/internal/application/income"
 	"github.com/jorgeloch/expreses_tracker/core/internal/application/invoiceimport"
+	"github.com/jorgeloch/expreses_tracker/core/internal/application/projection"
 	"github.com/jorgeloch/expreses_tracker/core/internal/application/recurringexpense"
 	"github.com/jorgeloch/expreses_tracker/core/internal/application/user"
 	"github.com/jorgeloch/expreses_tracker/core/internal/presentation/api/shared"
@@ -73,6 +74,9 @@ type Deps struct {
 	WatchInvoiceImport   invoiceimport.WatchInvoiceImport
 	ConfirmInvoiceImport invoiceimport.ConfirmInvoiceImport
 
+	GetProjection      projection.GetProjection
+	GetProjectionMonth projection.GetProjectionMonth
+
 	Tokens shared.TokenVerifier
 }
 
@@ -120,6 +124,10 @@ func Mount(r gin.IRouter, deps Deps) {
 	authed.GET("/imports/:id", imports.Get)
 	authed.GET("/imports/:id/events", imports.Events)
 	authed.POST("/imports/:id/confirm", imports.Confirm)
+
+	projections := NewProjectionController(deps)
+	authed.GET("/projection", projections.Get)
+	authed.GET("/projection/:month", projections.Month)
 }
 
 // seriesController is what incomes and recurring expenses have in common.

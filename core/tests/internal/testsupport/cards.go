@@ -3,9 +3,12 @@ package testsupport
 import (
 	"context"
 	"fmt"
+	"slices"
+	"strings"
 
 	"github.com/jorgeloch/expreses_tracker/core/internal/domain/domainerr"
 	"github.com/jorgeloch/expreses_tracker/core/internal/domain/entity"
+	"github.com/jorgeloch/expreses_tracker/core/internal/domain/repository"
 	"github.com/jorgeloch/expreses_tracker/core/internal/domain/valueobject"
 )
 
@@ -43,8 +46,10 @@ func (r *InMemoryCards) FindByID(_ context.Context, userID, id valueobject.ID) (
 }
 
 // ListByBankAccount implements repository.ICardRepository.
-func (r *InMemoryCards) ListByBankAccount(_ context.Context, userID, accountID valueobject.ID) ([]entity.Card, error) {
-	return r.live(func(c entity.Card) bool { return c.UserID == userID && c.BankAccountID == accountID }), nil
+func (r *InMemoryCards) ListByBankAccount(_ context.Context, userID, accountID valueobject.ID, page repository.Page) (repository.Paged[entity.Card], error) {
+	cards := r.live(func(c entity.Card) bool { return c.UserID == userID && c.BankAccountID == accountID })
+	slices.SortStableFunc(cards, func(a, b entity.Card) int { return strings.Compare(a.LastDigits, b.LastDigits) })
+	return pageOf(cards, page), nil
 }
 
 // Update implements repository.ICardRepository.

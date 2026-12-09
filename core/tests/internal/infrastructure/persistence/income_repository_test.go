@@ -3,6 +3,7 @@ package persistence_test
 import (
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/jorgeloch/expreses_tracker/core/internal/domain/domainerr"
 	"github.com/jorgeloch/expreses_tracker/core/internal/domain/entity"
@@ -58,5 +59,28 @@ func TestIncomeRepository(t *testing.T) {
 	}
 	if _, err := repo.FindByID(ctx, me.ID, next.ID); !errors.Is(err, domainerr.ErrNotFound) {
 		t.Errorf("segment still visible after deleting the series: %v", err)
+	}
+}
+
+func TestIncomeRepositoryListInRangeFromTheBeginning(t *testing.T) {
+	db := openTestDB(t)
+	repo := persistence.IncomeRepository{DB: db}
+	ctx, me := ownerContext(t, db, "me@example.com")
+	old, _ := entity.NewStandaloneIncome(me.ID, "Old", valueobject.NewMoney(100), day(2001, 1, 1))
+	rule, _ := valueobject.NewRecurrence(valueobject.Monthly, 1, day(2010, 1, 5), nil)
+	salary, _ := entity.NewRecurringIncome(me.ID, "Salary", valueobject.NewMoney(500000), rule)
+	future, _ := entity.NewStandaloneIncome(me.ID, "Future", valueobject.NewMoney(100), day(2030, 1, 1))
+	for _, in := range []entity.Income{old, salary, future} {
+		if err := repo.Create(ctx, in); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// The projection reads the whole history with a zero start.
+	got, err := repo.ListInRange(ctx, me.ID, time.Time{}, day(2026, 12, 31))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 2 {
+		t.Errorf("got %d incomes, want the old one and the salary", len(got))
 	}
 }

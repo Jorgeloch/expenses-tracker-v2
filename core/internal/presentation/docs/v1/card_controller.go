@@ -13,7 +13,7 @@ type CardController interface {
 	//	@Security	BearerAuth
 	//	@Param		id		path		string						true	"Bank account ID"
 	//	@Param		body	body		dto.CreateCardRequestDTO	true	"New card"
-	//	@Success	201		{object}	dto.CardDTO
+	//	@Success	201		{object}	shared.Response{data=dto.CardDTO}
 	//	@Failure	400		{object}	shared.ErrorResponse	"Malformed JSON"
 	//	@Failure	401		{object}	shared.ErrorResponse
 	//	@Failure	404		{object}	shared.ErrorResponse	"Unknown bank account"
@@ -29,7 +29,9 @@ type CardController interface {
 	//	@Produce	json
 	//	@Security	BearerAuth
 	//	@Param		id	path		string	true	"Bank account ID"
-	//	@Success	200	{array}		dto.CardDTO
+	//	@Param	page	query	int	false	"Page number (default 1)"	minimum(1)
+	//	@Param	pageSize	query	int	false	"Items per page (default 20, at most 100)"	minimum(1)	maximum(100)
+	//	@Success	200	{object}	shared.Response{data=shared.Page{items=[]dto.CardDTO}}
 	//	@Failure	401	{object}	shared.ErrorResponse
 	//	@Failure	404	{object}	shared.ErrorResponse
 	//	@Router		/bank-accounts/{id}/cards [get]
@@ -44,7 +46,7 @@ type CardController interface {
 	//	@Security	BearerAuth
 	//	@Param		id		path		string					true	"Card ID"
 	//	@Param		body	body		dto.UpdateCardRequestDTO	true	"Fields to change"
-	//	@Success	200		{object}	dto.CardDTO
+	//	@Success	200		{object}	shared.Response{data=dto.CardDTO}
 	//	@Failure	400		{object}	shared.ErrorResponse	"Malformed JSON"
 	//	@Failure	401		{object}	shared.ErrorResponse
 	//	@Failure	404		{object}	shared.ErrorResponse

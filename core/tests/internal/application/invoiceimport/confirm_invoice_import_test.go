@@ -28,7 +28,7 @@ func TestConfirmAddsTheChosenRows(t *testing.T) {
 		t.Fatalf("confirm = %+v, %v", got, err)
 	}
 
-	expenses, _ := f.repos.Expenses.ListByUser(ctx, user, repository.ExpenseFilter{})
+	expenses, _ := ts.Rows(f.repos.Expenses.ListByUser(ctx, user, repository.ExpenseFilter{}, repository.All))
 	if len(expenses) != 3 {
 		t.Fatalf("%d expenses added, want 3", len(expenses))
 	}
@@ -48,7 +48,7 @@ func TestConfirmAddsTheChosenRows(t *testing.T) {
 	if len(notebook.Installments) != 12 || notebook.Installments[2].Competence.String() != "2026-11" || notebook.Installments[0].Competence.String() != "2026-09" {
 		t.Errorf("notebook installments start %s, 3rd %s", notebook.Installments[0].Competence, notebook.Installments[2].Competence)
 	}
-	cards, _ := f.repos.Cards.ListByBankAccount(ctx, user, a.ID)
+	cards, _ := ts.Rows(f.repos.Cards.ListByBankAccount(ctx, user, a.ID, repository.All))
 	if len(cards) != 2 || notebook.Expense.CardID == nil || *notebook.Expense.CardID == card.ID {
 		t.Errorf("card 2265 must be created for the notebook: cards %+v", cards)
 	}
@@ -81,7 +81,7 @@ func TestConfirmErrors(t *testing.T) {
 	if _, err := f.confirm.Execute(ctx, confirmRequest(preview.ID, []int{0})); !errors.Is(err, domainerr.ErrConflict) {
 		t.Errorf("second confirm = %v, want conflict", err)
 	}
-	if expenses, _ := f.repos.Expenses.ListByUser(ctx, user, repository.ExpenseFilter{}); len(expenses) != 0 {
+	if expenses, _ := ts.Rows(f.repos.Expenses.ListByUser(ctx, user, repository.ExpenseFilter{}, repository.All)); len(expenses) != 0 {
 		t.Errorf("nothing should be added, got %d", len(expenses))
 	}
 

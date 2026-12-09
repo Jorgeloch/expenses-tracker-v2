@@ -68,7 +68,12 @@ func (ctl RecurringExpenseController) Get(c *gin.Context) {
 
 // Series handles GET /recurring-expenses/:id/series.
 func (ctl RecurringExpenseController) Series(c *gin.Context) {
-	out, err := ctl.series.Execute(c.Request.Context(), c.Param("id"))
+	var req dto.GetRecurringExpenseSeriesRequestDTO
+	if !shared.BindQuery(c, &req) {
+		return
+	}
+	req.ID = c.Param("id")
+	out, err := ctl.series.Execute(c.Request.Context(), req)
 	shared.Respond(c, http.StatusOK, out, err)
 }
 

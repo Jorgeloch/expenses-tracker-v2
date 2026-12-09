@@ -90,10 +90,12 @@ func TestInvoiceImportFlow(t *testing.T) {
 
 	// Upload: 202 with the execution ID; nothing processed yet.
 	rec := upload(t, handler, token, accountID, ts.FakePDF, nil)
-	var receipt map[string]string
+	var receipt struct {
+		Data map[string]string `json:"data"`
+	}
 	_ = json.Unmarshal(rec.Body.Bytes(), &receipt)
-	id := receipt["executionId"]
-	if rec.Code != http.StatusAccepted || receipt["status"] != "QUEUED" || rec.Header().Get("Location") != "/api/v1/imports/"+id {
+	id, status := receipt.Data["executionId"], receipt.Data["status"]
+	if rec.Code != http.StatusAccepted || status != "QUEUED" || rec.Header().Get("Location") != "/api/v1/imports/"+id {
 		t.Fatalf("upload = %d %s (Location %q)", rec.Code, rec.Body, rec.Header().Get("Location"))
 	}
 

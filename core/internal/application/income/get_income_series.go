@@ -3,6 +3,8 @@ package income
 import (
 	"context"
 
+	"github.com/jorgeloch/expreses_tracker/core/internal/application"
+	appdto "github.com/jorgeloch/expreses_tracker/core/internal/application/dto"
 	"github.com/jorgeloch/expreses_tracker/core/internal/application/income/dto"
 	"github.com/jorgeloch/expreses_tracker/core/internal/domain/repository"
 )
@@ -14,14 +16,19 @@ type GetIncomeSeries struct {
 }
 
 // Execute takes the ID of any segment of the series.
-func (uc GetIncomeSeries) Execute(ctx context.Context, id string) ([]dto.IncomeDTO, error) {
-	userID, income, err := findIncome(ctx, uc.Incomes, id)
+func (uc GetIncomeSeries) Execute(ctx context.Context, in dto.GetIncomeSeriesRequestDTO) (appdto.PageDTO[dto.IncomeDTO], error) {
+	var none appdto.PageDTO[dto.IncomeDTO]
+	page, err := application.ParsePage(in.PageRequestDTO)
 	if err != nil {
-		return nil, err
+		return none, err
+	}
+	userID, income, err := findIncome(ctx, uc.Incomes, in.ID)
+	if err != nil {
+		return none, err
 	}
 	series, err := uc.Incomes.ListBySeries(ctx, userID, income.SeriesID)
 	if err != nil {
-		return nil, err
+		return none, err
 	}
-	return toIncomeDTOs(series), nil
+	return application.SlicePage(toIncomeDTOs(series), page), nil
 }

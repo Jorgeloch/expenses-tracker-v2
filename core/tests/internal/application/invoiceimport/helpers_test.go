@@ -35,6 +35,7 @@ func newFixture(t *testing.T) fixture {
 			Clock: ts.FixedClock(2026, time.December, 8), MaxBytes: 1 << 10,
 			Process: ii.ProcessInvoiceImport{
 				Imports: r.InvoiceImports, Accounts: r.BankAccounts, Cards: r.Cards, Expenses: r.Expenses,
+				Recurring: r.RecurringExpenses, Overrides: r.Overrides,
 				Parser: k.Parser, Files: k.Files, Hub: k.Hub,
 			},
 		},

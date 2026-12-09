@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"github.com/jorgeloch/expreses_tracker/core/internal/domain/entity"
+	"github.com/jorgeloch/expreses_tracker/core/internal/domain/repository"
 	"gorm.io/gorm"
 )
 
@@ -22,16 +23,15 @@ type BankRepository struct {
 }
 
 // List implements repository.IBankRepository.
-func (r BankRepository) List(ctx context.Context) ([]entity.Bank, error) {
+func (r BankRepository) List(ctx context.Context, page repository.Page) (repository.Paged[entity.Bank], error) {
 	var models []bankModel
-	if err := conn(ctx, r.DB).Order("name").Find(&models).Error; err != nil {
-		return nil, err
+	total, err := findPage(conn(ctx, r.DB), "name, code", page, nil, &models)
+	if err != nil {
+		return repository.Paged[entity.Bank]{}, err
 	}
-	banks := make([]entity.Bank, len(models))
-	for i, m := range models {
-		banks[i] = entity.Bank{Code: m.Code, Name: m.Name}
-	}
-	return banks, nil
+	return mapPaged(models, total, func(m bankModel) entity.Bank {
+		return entity.Bank{Code: m.Code, Name: m.Name}
+	}), nil
 }
 
 // FindByCode implements repository.IBankRepository.

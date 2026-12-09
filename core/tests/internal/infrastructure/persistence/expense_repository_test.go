@@ -12,6 +12,7 @@ import (
 	"github.com/jorgeloch/expreses_tracker/core/internal/domain/service"
 	"github.com/jorgeloch/expreses_tracker/core/internal/domain/valueobject"
 	"github.com/jorgeloch/expreses_tracker/core/internal/infrastructure/persistence"
+	ts "github.com/jorgeloch/expreses_tracker/core/tests/internal/testsupport"
 )
 
 func TestExpenseRepositoryWithInstallments(t *testing.T) {
@@ -44,11 +45,11 @@ func TestExpenseRepositoryWithInstallments(t *testing.T) {
 	}
 
 	from, to := day(2026, 11, 1), day(2026, 11, 30)
-	list, _ := repo.ListByUser(ctx, me.ID, repository.ExpenseFilter{From: &from, To: &to})
+	list, _ := ts.Rows(repo.ListByUser(ctx, me.ID, repository.ExpenseFilter{From: &from, To: &to}, repository.All))
 	if len(list) != 1 || list[0].Expense.ID != credit.ID {
 		t.Errorf("date filter = %+v", list)
 	}
-	list, _ = repo.ListByUser(ctx, me.ID, repository.ExpenseFilter{})
+	list, _ = ts.Rows(repo.ListByUser(ctx, me.ID, repository.ExpenseFilter{}, repository.All))
 	if len(list) != 2 || list[0].Expense.ID != credit.ID {
 		t.Errorf("all, newest first = %d", len(list))
 	}
@@ -78,5 +79,46 @@ func TestExpenseTableRejectsInvalidShapes(t *testing.T) {
 	bad.BankAccountID = &a.ID
 	if err := (persistence.ExpenseRepository{DB: db}).Create(ctx, bad, nil); err == nil {
 		t.Error("the database must reject a cash expense with a bank account")
+	}
+}
+
+func TestExpenseRepositoryPages(t *testing.T) {
+	db := openTestDB(t)
+	repo := persistence.ExpenseRepository{DB: db}
+	ctx, me := ownerContext(t, db, "me@example.com")
+	a := storedAccount(t, db, ctx, me)
+
+	// Five credit purchases on Nov 1–5, in 2× each; the Nov 3 one is deleted.
+	var ids []valueobject.ID
+	for d := 1; d <= 5; d++ {
+		e, _ := entity.NewCreditExpense(a, nil, entity.ExpenseDetails{Description: "Buy", Amount: valueobject.NewMoney(1000), Date: day(2026, 11, d)}, 2)
+		ins, _ := service.GenerateInstallments(e, a)
+		if err := repo.Create(ctx, e, ins); err != nil {
+			t.Fatal(err)
+		}
+		ids = append(ids, e.ID)
+	}
+	_ = repo.SoftDelete(ctx, me.ID, ids[2])
+
+	page, err := repo.ListByUser(ctx, me.ID, repository.ExpenseFilter{}, repository.Page{Offset: 1, Limit: 2})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Newest first, without the deleted one: Nov 5, [Nov 4, Nov 2], Nov 1.
+	if page.Total != 4 || len(page.Items) != 2 || page.Items[0].Expense.ID != ids[3] || page.Items[1].Expense.ID != ids[1] {
+		t.Fatalf("page = total %d, %d items", page.Total, len(page.Items))
+	}
+	if len(page.Items[0].Installments) != 2 || page.Items[0].Installments[0].Number != 1 {
+		t.Errorf("each expense of a page keeps its installments: %+v", page.Items[0].Installments)
+	}
+
+	from := day(2026, 11, 2)
+	filtered, _ := repo.ListByUser(ctx, me.ID, repository.ExpenseFilter{From: &from}, repository.Page{Offset: 0, Limit: 10})
+	if filtered.Total != 3 || len(filtered.Items) != 3 {
+		t.Errorf("the total counts the filtered rows: %d (%d items)", filtered.Total, len(filtered.Items))
+	}
+	past, _ := repo.ListByUser(ctx, me.ID, repository.ExpenseFilter{}, repository.Page{Offset: 10, Limit: 2})
+	if past.Total != 4 || len(past.Items) != 0 {
+		t.Errorf("past the end = total %d, %d items", past.Total, len(past.Items))
 	}
 }

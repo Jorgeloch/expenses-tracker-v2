@@ -19,7 +19,7 @@ type InvoiceImportController interface {
 	//	@Param			id			path		string	true	"Bank account ID"
 	//	@Param			file		formData	file	true	"Invoice PDF"
 	//	@Param			competence	formData	string	false	"Bill month (YYYY-MM)"
-	//	@Success		202			{object}	dto.UploadInvoiceResponseDTO
+	//	@Success		202			{object}	shared.Response{data=dto.UploadInvoiceResponseDTO}
 	//	@Header			202			{string}	Location	"URL of the import"
 	//	@Failure		401			{object}	shared.ErrorResponse
 	//	@Failure		404			{object}	shared.ErrorResponse	"Unknown bank account"
@@ -34,7 +34,9 @@ type InvoiceImportController interface {
 	//	@Tags		imports
 	//	@Produce	json
 	//	@Security	BearerAuth
-	//	@Success	200	{array}		dto.InvoiceImportDTO
+	//	@Param	page	query	int	false	"Page number (default 1)"	minimum(1)
+	//	@Param	pageSize	query	int	false	"Items per page (default 20, at most 100)"	minimum(1)	maximum(100)
+	//	@Success	200	{object}	shared.Response{data=shared.Page{items=[]dto.InvoiceImportDTO}}
 	//	@Failure	401	{object}	shared.ErrorResponse
 	//	@Router		/imports [get]
 	List(c *gin.Context)
@@ -46,7 +48,7 @@ type InvoiceImportController interface {
 	//	@Produce	json
 	//	@Security	BearerAuth
 	//	@Param		id	path		string	true	"Execution ID"
-	//	@Success	200	{object}	dto.InvoiceImportDTO
+	//	@Success	200	{object}	shared.Response{data=dto.InvoiceImportDTO}
 	//	@Failure	401	{object}	shared.ErrorResponse
 	//	@Failure	404	{object}	shared.ErrorResponse
 	//	@Router		/imports/{id} [get]
@@ -76,7 +78,7 @@ type InvoiceImportController interface {
 	//	@Security		BearerAuth
 	//	@Param			id		path		string								true	"Execution ID"
 	//	@Param			body	body		dto.ConfirmInvoiceImportRequestDTO	true	"Rows to add"
-	//	@Success		200		{object}	dto.InvoiceImportDTO
+	//	@Success		200		{object}	shared.Response{data=dto.InvoiceImportDTO}
 	//	@Failure		400		{object}	shared.ErrorResponse	"Malformed JSON"
 	//	@Failure		401		{object}	shared.ErrorResponse
 	//	@Failure		404		{object}	shared.ErrorResponse

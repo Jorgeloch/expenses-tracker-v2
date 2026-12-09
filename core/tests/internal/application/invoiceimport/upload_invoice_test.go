@@ -68,7 +68,7 @@ func TestUploadInvoiceErrors(t *testing.T) {
 			t.Errorf("%s: got %v, want %v", name, err, tt.want)
 		}
 	}
-	if list, _ := f.list.Execute(ctx); len(list) != 0 {
+	if list, _ := ts.Items(f.list.Execute(ctx, dto.ListInvoiceImportsRequestDTO{})); len(list) != 0 {
 		t.Errorf("rejected uploads must store nothing, got %d imports", len(list))
 	}
 	if files, _ := os.ReadDir(f.kit.Files.Dir()); len(files) != 0 {
@@ -86,7 +86,7 @@ func TestUploadInvoiceWithAFullQueue(t *testing.T) {
 	if !errors.Is(err, application.ErrQueueFull) || !errors.Is(err, domainerr.ErrUnavailable) {
 		t.Fatalf("upload = %v, want ErrQueueFull", err)
 	}
-	list, _ := f.list.Execute(ctx)
+	list, _ := ts.Items(f.list.Execute(ctx, dto.ListInvoiceImportsRequestDTO{}))
 	if len(list) != 1 || list[0].Status != "FAILED" || list[0].Error == nil {
 		t.Errorf("the rejected import is recorded as failed: %+v", list)
 	}

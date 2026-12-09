@@ -42,7 +42,7 @@ func TestUpdateIncomeFromADateSplitsTheSeries(t *testing.T) {
 		}
 	}
 
-	series, _ := f.series.Execute(ctx, s.ID)
+	series, _ := ts.Items(f.series.Execute(ctx, dto.GetIncomeSeriesRequestDTO{ID: s.ID}))
 	if len(series) != 2 || *series[0].Recurrence.End != "2026-03-31" {
 		t.Errorf("series = %+v", series)
 	}

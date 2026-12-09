@@ -11,8 +11,23 @@ import (
 	"github.com/jorgeloch/expreses_tracker/core/internal/domain/valueobject"
 )
 
+// BillRecords are the stored records an invoice is compared with.
+type BillRecords struct {
+	// Expenses may hold any of the user's expenses; only credit ones of the account count.
+	Expenses []repository.ExpenseWithInstallments
+	// Recurring may hold any recurring expense; only those charged to the account count.
+	Recurring []entity.RecurringExpense
+	// Overrides of the recurring expenses (skipped occurrences aren't expected).
+	Overrides []entity.OccurrenceOverride
+}
+
+// RecurringMatchDays is how far from its scheduled date a recurring charge (a subscription)
+// can be billed and still match.
+const RecurringMatchDays = 3
+
 // Reconcile compares the lines of an invoice of the account's bill `competence` with the
-// stored credit expenses of that account, and returns the preview rows.
+// stored credit expenses and recurring expenses of that account, and returns the preview
+// rows.
 //
 //   - A line k/N matches a stored installment on that bill with the same number, total,
 //     card and amount.
@@ -21,13 +36,18 @@ import (
 //   - Matching counts: each stored entry matches one line at most, so two identical rides on
 //     the same day need two stored expenses. Among equal candidates, one with the same
 //     (normalized) description is preferred.
+//   - A single purchase that matches no stored expense then matches an occurrence of a
+//     recurring expense charged to the account: same amount, same card (any card when the
+//     recurring expense has none), and dated at most RecurringMatchDays away. The closest
+//     date wins, then the same description. Such rows can't be added again, so confirming
+//     an invoice never counts a subscription twice.
 //   - Lines charged to a card the account doesn't have are UNKNOWN_CARD; other unmatched
 //     lines are MISSING.
-//   - Installments stored on the bill that no line matched come last, as EXTRA rows.
+//   - Installments and recurring occurrences on the bill that no line matched come last, as
+//     EXTRA rows.
 //
-// stored may hold any of the user's expenses; only credit ones of the account count. Every
-// line must be from the account's bank.
-func Reconcile(account entity.BankAccount, cards []entity.Card, lines []valueobject.InvoiceLine, stored []repository.ExpenseWithInstallments, competence valueobject.YearMonth) ([]entity.InvoiceRow, error) {
+// Every line must be from the account's bank.
+func Reconcile(account entity.BankAccount, cards []entity.Card, lines []valueobject.InvoiceLine, records BillRecords, competence valueobject.YearMonth) ([]entity.InvoiceRow, error) {
 	if len(lines) == 0 {
 		return nil, errNoTransactions
 	}
@@ -45,7 +65,8 @@ func Reconcile(account entity.BankAccount, cards []entity.Card, lines []valueobj
 			digitsByCard[c.ID] = c.LastDigits
 		}
 	}
-	entries := billEntries(account, stored, competence)
+	entries := billEntries(account, records.Expenses, competence)
+	occurrences := recurringEntries(account, records, competence)
 
 	rows := make([]entity.InvoiceRow, 0, len(lines))
 	for i, l := range lines {
@@ -63,6 +84,10 @@ func Reconcile(account entity.BankAccount, cards []entity.Card, lines []valueobj
 			e.used = true
 			row.Match = valueobject.Matched
 			row.MatchedExpenseID = &e.expense.ID
+		} else if o := pickOccurrence(occurrences, l, row.CardID); o != nil {
+			o.used = true
+			row.Match = valueobject.Matched
+			row.MatchedRecurringExpenseID = &o.expense.ID
 		}
 		rows = append(rows, row)
 	}
@@ -90,7 +115,95 @@ func Reconcile(account entity.BankAccount, cards []entity.Card, lines []valueobj
 			CardID: e.expense.CardID, MatchedExpenseID: &id,
 		})
 	}
+	for _, o := range occurrences {
+		if o.used || !o.onBill {
+			continue
+		}
+		line := valueobject.InvoiceLine{
+			Bank: account.BankCode, Date: o.date, Amount: o.amount,
+			Description: o.expense.Description, Kind: valueobject.Purchase,
+		}
+		if o.expense.CardID != nil {
+			line.CardDigits = digitsByCard[*o.expense.CardID]
+		}
+		id := o.expense.ID
+		rows = append(rows, entity.InvoiceRow{
+			Position: len(rows), Line: line, Match: valueobject.Extra,
+			CardID: o.expense.CardID, MatchedRecurringExpenseID: &id,
+		})
+	}
 	return rows, nil
+}
+
+// recurringEntry is an occurrence of a recurring expense charged to the account.
+type recurringEntry struct {
+	expense entity.RecurringExpense
+	date    time.Time
+	amount  valueobject.Money
+	// onBill is set when the occurrence is on the invoice's bill; occurrences of the
+	// neighboring bills can match lines billed a few days off, but are never EXTRA.
+	onBill bool
+	used   bool
+}
+
+func recurringEntries(account entity.BankAccount, records BillRecords, competence valueobject.YearMonth) []*recurringEntry {
+	overrides := map[valueobject.ID][]entity.OccurrenceOverride{}
+	for _, o := range records.Overrides {
+		overrides[o.ParentID] = append(overrides[o.ParentID], o)
+	}
+	// Bills cover about a month; two months on each side are enough for any closing day.
+	from := competence.AddMonths(-2).FirstDay()
+	to := competence.AddMonths(2).FirstDay()
+	var entries []*recurringEntry
+	for _, re := range records.Recurring {
+		if re.BankAccountID == nil || *re.BankAccountID != account.ID {
+			continue
+		}
+		for _, occ := range ExpandOccurrences(re.Recurrence, re.Amount, overrides[re.ID], from, to) {
+			bill := account.InvoiceCompetence(occ.Date)
+			if absMonths(bill, competence) > 1 {
+				continue
+			}
+			entries = append(entries, &recurringEntry{
+				expense: re, date: occ.Date, amount: occ.Amount, onBill: bill == competence,
+			})
+		}
+	}
+	return entries
+}
+
+func pickOccurrence(entries []*recurringEntry, l valueobject.InvoiceLine, cardID *valueobject.ID) *recurringEntry {
+	if l.InInstallments() || l.Kind != valueobject.Purchase {
+		return nil
+	}
+	want := normalizeDescription(l.Description)
+	var best *recurringEntry
+	bestDays, bestSame := 0, false
+	for _, e := range entries {
+		if e.used || e.amount != l.Amount {
+			continue
+		}
+		if e.expense.CardID != nil && !sameCard(e.expense.CardID, cardID) {
+			continue
+		}
+		days := absDays(e.date, l.Date)
+		if days > RecurringMatchDays {
+			continue
+		}
+		same := normalizeDescription(e.expense.Description) == want
+		if best == nil || days < bestDays || (days == bestDays && same && !bestSame) {
+			best, bestDays, bestSame = e, days, same
+		}
+	}
+	return best
+}
+
+func absDays(a, b time.Time) int {
+	d := int(valueobject.DateOf(a).Sub(valueobject.DateOf(b)).Hours() / 24)
+	if d < 0 {
+		return -d
+	}
+	return d
 }
 
 var errNoTransactions = domainerr.Validation("no transactions were found in the invoice")

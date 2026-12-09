@@ -27,6 +27,21 @@ definitions:
         example: Personal
         type: string
     type: object
+  BillTotal:
+    properties:
+      bankAccountId:
+        example: 0193a5c2-7d4e-7b1a-9f3c-2b8e4d6a1c01
+        type: string
+      bankCode:
+        example: nubank
+        type: string
+      nickname:
+        example: PJ
+        type: string
+      total:
+        example: "2401.90"
+        type: string
+    type: object
   Card:
     properties:
       bankAccountId:
@@ -182,18 +197,27 @@ definitions:
     type: object
   Error:
     properties:
-      error:
-        $ref: '#/definitions/ErrorDetail'
-    type: object
-  ErrorDetail:
-    properties:
-      code:
-        description: 'One of: bad_request, validation_error, unauthorized, not_found,
-          conflict, internal_error.'
-        example: validation_error
-        type: string
+      data:
+        $ref: '#/definitions/ErrorData'
       message:
         example: 'validation error: name must be provided'
+        type: string
+      status:
+        enum:
+        - error
+        example: error
+        type: string
+      timestamp:
+        example: "2026-12-08T14:03:00Z"
+        type: string
+    type: object
+  ErrorData:
+    properties:
+      code:
+        description: |-
+          One of: bad_request, validation_error, unauthorized, not_found, method_not_allowed,
+          conflict, unavailable, internal_error.
+        example: validation_error
         type: string
     type: object
   Expense:
@@ -246,6 +270,27 @@ definitions:
         example: 0193a5c2-7d4e-7b1a-9f3c-2b8e4d6a1c10
         type: string
     type: object
+  ExpenseBreakdown:
+    properties:
+      bills:
+        description: Bills are the bills due this month, one per bank account.
+        items:
+          $ref: '#/definitions/BillTotal'
+        type: array
+      cash:
+        description: Cash is the cash expenses net of cash refunds.
+        example: "420.00"
+        type: string
+      recurring:
+        description: Recurring is the recurring expenses not charged to a bank account.
+        example: "1500.00"
+        type: string
+      refunds:
+        description: 'Refunds is informational: it is already subtracted from cash
+          and the bills.'
+        example: "50.00"
+        type: string
+    type: object
   Income:
     properties:
       amount:
@@ -268,6 +313,15 @@ definitions:
         type: boolean
       seriesId:
         example: 0193a5c2-7d4e-7b1a-9f3c-2b8e4d6a1c04
+        type: string
+    type: object
+  IncomeBreakdown:
+    properties:
+      recurring:
+        example: "6200.00"
+        type: string
+      standalone:
+        example: "300.00"
         type: string
     type: object
   IncomeOccurrence:
@@ -440,6 +494,12 @@ definitions:
       position:
         example: 3
         type: integer
+      recurringExpenseId:
+        description: |-
+          RecurringExpenseID is set instead of expenseId when the row is a charge of a recurring
+          expense of the account (a subscription): it is already counted, so it can't be added.
+        example: 0193a5c2-7d4e-7b1a-9f3c-2b8e4d6a1c04
+        type: string
     type: object
   InvoiceUpload:
     properties:
@@ -472,6 +532,151 @@ definitions:
         type: string
       user:
         $ref: '#/definitions/User'
+    type: object
+  MonthProjection:
+    properties:
+      balance:
+        example: "3378.10"
+        type: string
+      breakdown:
+        $ref: '#/definitions/ProjectionBreakdown'
+      competence:
+        example: 2026-12
+        type: string
+      expenses:
+        example: "4321.90"
+        type: string
+      income:
+        example: "6500.00"
+        type: string
+      previousBalance:
+        example: "1200.00"
+        type: string
+      status:
+        enum:
+        - PAST
+        - CURRENT
+        - FUTURE
+        example: CURRENT
+        type: string
+    type: object
+  Page:
+    properties:
+      items:
+        items: {}
+        type: array
+      page:
+        example: 1
+        type: integer
+      pageSize:
+        example: 20
+        type: integer
+      totalItems:
+        example: 57
+        type: integer
+      totalPages:
+        example: 3
+        type: integer
+    type: object
+  Projection:
+    properties:
+      bounds:
+        $ref: '#/definitions/ProjectionBounds'
+      months:
+        items:
+          $ref: '#/definitions/MonthProjection'
+        type: array
+      page:
+        $ref: '#/definitions/ProjectionPage'
+    type: object
+  ProjectionBounds:
+    properties:
+      first:
+        example: 2025-06
+        type: string
+      last:
+        example: 2027-11
+        type: string
+    type: object
+  ProjectionBreakdown:
+    properties:
+      expenses:
+        $ref: '#/definitions/ExpenseBreakdown'
+      income:
+        $ref: '#/definitions/IncomeBreakdown'
+    type: object
+  ProjectionItem:
+    properties:
+      amount:
+        description: |-
+          Amount is signed as it affects the balance: incomes and refunds are positive,
+          expenses negative.
+        example: "-100.00"
+        type: string
+      bankAccountId:
+        example: 0193a5c2-7d4e-7b1a-9f3c-2b8e4d6a1c01
+        type: string
+      cardId:
+        example: 0193a5c2-7d4e-7b1a-9f3c-2b8e4d6a1c02
+        type: string
+      date:
+        description: Date is the income or occurrence date, or the purchase date of
+          an installment.
+        example: "2026-11-20"
+        format: date
+        type: string
+      description:
+        example: Phone
+        type: string
+      installment:
+        example: 1/3
+        type: string
+      kind:
+        enum:
+        - INCOME
+        - RECURRING_INCOME
+        - CASH_EXPENSE
+        - INSTALLMENT
+        - RECURRING_EXPENSE
+        example: INSTALLMENT
+        type: string
+      overridden:
+        description: Overridden is set on occurrences whose amount was changed for
+          that date.
+        example: false
+        type: boolean
+      refund:
+        example: false
+        type: boolean
+      sourceId:
+        description: SourceID is the income, expense or recurring expense the item
+          comes from.
+        example: 0193a5c2-7d4e-7b1a-9f3c-2b8e4d6a1c03
+        type: string
+    type: object
+  ProjectionMonth:
+    properties:
+      items:
+        description: Items are ordered by date; their amounts add up to income − expenses.
+        items:
+          $ref: '#/definitions/ProjectionItem'
+        type: array
+      summary:
+        $ref: '#/definitions/MonthProjection'
+    type: object
+  ProjectionPage:
+    properties:
+      from:
+        example: 2026-12
+        type: string
+      next:
+        description: Next is the `from` of the next page, or null when the requested
+          range is done.
+        example: 2027-01
+        type: string
+      to:
+        example: 2026-12
+        type: string
     type: object
   Recurrence:
     properties:
@@ -578,6 +783,22 @@ definitions:
         type: string
       user:
         $ref: '#/definitions/User'
+    type: object
+  Response:
+    properties:
+      data: {}
+      message:
+        description: Message is the status text ("OK", "Created", "Accepted").
+        example: OK
+        type: string
+      status:
+        enum:
+        - success
+        example: success
+        type: string
+      timestamp:
+        example: "2026-12-08T14:03:00Z"
+        type: string
     type: object
   SetIncomeOccurrenceRequest:
     properties:
@@ -702,7 +923,7 @@ info:
   contact: {}
   description: |-
     Personal finance API: bank accounts and cards, expenses with installments, recurring incomes and expenses, monthly projections, tags and credit-card invoice imports.
-    Amounts are decimal strings with a dot ("1234.56") and months are "YYYY-MM". Errors always have the shape {"error": {"code", "message"}}.
+    Amounts are decimal strings with a dot ("1234.56") and months are "YYYY-MM". Every JSON response is an envelope {"status": "success"|"error", "message", "data", "timestamp"}; errors carry {"code"} as data. Listings are paginated with ?page=&pageSize= (default 1 and 20, at most 100) and their data is {"items", "page", "pageSize", "totalItems", "totalPages"}. 204 responses and the event streams are not wrapped.
   title: Expenses Tracker API
   version: "1.0"
 paths:
@@ -725,7 +946,12 @@ paths:
         "200":
           description: OK
           schema:
-            $ref: '#/definitions/LoginResponse'
+            allOf:
+            - $ref: '#/definitions/Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/LoginResponse'
+              type: object
         "400":
           description: Malformed JSON
           schema:
@@ -755,7 +981,12 @@ paths:
         "201":
           description: Created
           schema:
-            $ref: '#/definitions/RegisterResponse'
+            allOf:
+            - $ref: '#/definitions/Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/RegisterResponse'
+              type: object
         "400":
           description: Malformed JSON
           schema:
@@ -773,15 +1004,37 @@ paths:
       - auth
   /bank-accounts:
     get:
+      parameters:
+      - description: Page number (default 1)
+        in: query
+        minimum: 1
+        name: page
+        type: integer
+      - description: Items per page (default 20, at most 100)
+        in: query
+        maximum: 100
+        minimum: 1
+        name: pageSize
+        type: integer
       produces:
       - application/json
       responses:
         "200":
           description: OK
           schema:
-            items:
-              $ref: '#/definitions/BankAccount'
-            type: array
+            allOf:
+            - $ref: '#/definitions/Response'
+            - properties:
+                data:
+                  allOf:
+                  - $ref: '#/definitions/Page'
+                  - properties:
+                      items:
+                        items:
+                          $ref: '#/definitions/BankAccount'
+                        type: array
+                    type: object
+              type: object
         "401":
           description: Unauthorized
           schema:
@@ -809,7 +1062,12 @@ paths:
         "201":
           description: Created
           schema:
-            $ref: '#/definitions/BankAccount'
+            allOf:
+            - $ref: '#/definitions/Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/BankAccount'
+              type: object
         "400":
           description: Malformed JSON
           schema:
@@ -870,7 +1128,12 @@ paths:
         "200":
           description: OK
           schema:
-            $ref: '#/definitions/BankAccount'
+            allOf:
+            - $ref: '#/definitions/Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/BankAccount'
+              type: object
         "401":
           description: Unauthorized
           schema:
@@ -907,7 +1170,12 @@ paths:
         "200":
           description: OK
           schema:
-            $ref: '#/definitions/BankAccount'
+            allOf:
+            - $ref: '#/definitions/Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/BankAccount'
+              type: object
         "400":
           description: Malformed JSON
           schema:
@@ -937,15 +1205,36 @@ paths:
         name: id
         required: true
         type: string
+      - description: Page number (default 1)
+        in: query
+        minimum: 1
+        name: page
+        type: integer
+      - description: Items per page (default 20, at most 100)
+        in: query
+        maximum: 100
+        minimum: 1
+        name: pageSize
+        type: integer
       produces:
       - application/json
       responses:
         "200":
           description: OK
           schema:
-            items:
-              $ref: '#/definitions/Card'
-            type: array
+            allOf:
+            - $ref: '#/definitions/Response'
+            - properties:
+                data:
+                  allOf:
+                  - $ref: '#/definitions/Page'
+                  - properties:
+                      items:
+                        items:
+                          $ref: '#/definitions/Card'
+                        type: array
+                    type: object
+              type: object
         "401":
           description: Unauthorized
           schema:
@@ -980,7 +1269,12 @@ paths:
         "201":
           description: Created
           schema:
-            $ref: '#/definitions/Card'
+            allOf:
+            - $ref: '#/definitions/Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/Card'
+              type: object
         "400":
           description: Malformed JSON
           schema:
@@ -1039,7 +1333,12 @@ paths:
               description: URL of the import
               type: string
           schema:
-            $ref: '#/definitions/InvoiceUpload'
+            allOf:
+            - $ref: '#/definitions/Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/InvoiceUpload'
+              type: object
         "401":
           description: Unauthorized
           schema:
@@ -1063,15 +1362,37 @@ paths:
       - imports
   /banks:
     get:
+      parameters:
+      - description: Page number (default 1)
+        in: query
+        minimum: 1
+        name: page
+        type: integer
+      - description: Items per page (default 20, at most 100)
+        in: query
+        maximum: 100
+        minimum: 1
+        name: pageSize
+        type: integer
       produces:
       - application/json
       responses:
         "200":
           description: OK
           schema:
-            items:
-              $ref: '#/definitions/Bank'
-            type: array
+            allOf:
+            - $ref: '#/definitions/Response'
+            - properties:
+                data:
+                  allOf:
+                  - $ref: '#/definitions/Page'
+                  - properties:
+                      items:
+                        items:
+                          $ref: '#/definitions/Bank'
+                        type: array
+                    type: object
+              type: object
         "401":
           description: Unauthorized
           schema:
@@ -1126,7 +1447,12 @@ paths:
         "200":
           description: OK
           schema:
-            $ref: '#/definitions/Card'
+            allOf:
+            - $ref: '#/definitions/Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/Card'
+              type: object
         "400":
           description: Malformed JSON
           schema:
@@ -1169,15 +1495,36 @@ paths:
         in: query
         name: bankAccountId
         type: string
+      - description: Page number (default 1)
+        in: query
+        minimum: 1
+        name: page
+        type: integer
+      - description: Items per page (default 20, at most 100)
+        in: query
+        maximum: 100
+        minimum: 1
+        name: pageSize
+        type: integer
       produces:
       - application/json
       responses:
         "200":
           description: OK
           schema:
-            items:
-              $ref: '#/definitions/Expense'
-            type: array
+            allOf:
+            - $ref: '#/definitions/Response'
+            - properties:
+                data:
+                  allOf:
+                  - $ref: '#/definitions/Page'
+                  - properties:
+                      items:
+                        items:
+                          $ref: '#/definitions/Expense'
+                        type: array
+                    type: object
+              type: object
         "401":
           description: Unauthorized
           schema:
@@ -1210,7 +1557,12 @@ paths:
         "201":
           description: Created
           schema:
-            $ref: '#/definitions/Expense'
+            allOf:
+            - $ref: '#/definitions/Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/Expense'
+              type: object
         "400":
           description: Malformed JSON
           schema:
@@ -1269,7 +1621,12 @@ paths:
         "200":
           description: OK
           schema:
-            $ref: '#/definitions/Expense'
+            allOf:
+            - $ref: '#/definitions/Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/Expense'
+              type: object
         "401":
           description: Unauthorized
           schema:
@@ -1285,15 +1642,37 @@ paths:
       - expenses
   /imports:
     get:
+      parameters:
+      - description: Page number (default 1)
+        in: query
+        minimum: 1
+        name: page
+        type: integer
+      - description: Items per page (default 20, at most 100)
+        in: query
+        maximum: 100
+        minimum: 1
+        name: pageSize
+        type: integer
       produces:
       - application/json
       responses:
         "200":
           description: OK
           schema:
-            items:
-              $ref: '#/definitions/InvoiceImport'
-            type: array
+            allOf:
+            - $ref: '#/definitions/Response'
+            - properties:
+                data:
+                  allOf:
+                  - $ref: '#/definitions/Page'
+                  - properties:
+                      items:
+                        items:
+                          $ref: '#/definitions/InvoiceImport'
+                        type: array
+                    type: object
+              type: object
         "401":
           description: Unauthorized
           schema:
@@ -1317,7 +1696,12 @@ paths:
         "200":
           description: OK
           schema:
-            $ref: '#/definitions/InvoiceImport'
+            allOf:
+            - $ref: '#/definitions/Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/InvoiceImport'
+              type: object
         "401":
           description: Unauthorized
           schema:
@@ -1357,7 +1741,12 @@ paths:
         "200":
           description: OK
           schema:
-            $ref: '#/definitions/InvoiceImport'
+            allOf:
+            - $ref: '#/definitions/Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/InvoiceImport'
+              type: object
         "400":
           description: Malformed JSON
           schema:
@@ -1435,15 +1824,36 @@ paths:
         name: to
         required: true
         type: string
+      - description: Page number (default 1)
+        in: query
+        minimum: 1
+        name: page
+        type: integer
+      - description: Items per page (default 20, at most 100)
+        in: query
+        maximum: 100
+        minimum: 1
+        name: pageSize
+        type: integer
       produces:
       - application/json
       responses:
         "200":
           description: OK
           schema:
-            items:
-              $ref: '#/definitions/IncomeOccurrence'
-            type: array
+            allOf:
+            - $ref: '#/definitions/Response'
+            - properties:
+                data:
+                  allOf:
+                  - $ref: '#/definitions/Page'
+                  - properties:
+                      items:
+                        items:
+                          $ref: '#/definitions/IncomeOccurrence'
+                        type: array
+                    type: object
+              type: object
         "401":
           description: Unauthorized
           schema:
@@ -1476,7 +1886,12 @@ paths:
         "201":
           description: Created
           schema:
-            $ref: '#/definitions/Income'
+            allOf:
+            - $ref: '#/definitions/Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/Income'
+              type: object
         "400":
           description: Malformed JSON
           schema:
@@ -1531,7 +1946,12 @@ paths:
         "200":
           description: OK
           schema:
-            $ref: '#/definitions/Income'
+            allOf:
+            - $ref: '#/definitions/Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/Income'
+              type: object
         "401":
           description: Unauthorized
           schema:
@@ -1576,7 +1996,12 @@ paths:
         "200":
           description: OK
           schema:
-            $ref: '#/definitions/Income'
+            allOf:
+            - $ref: '#/definitions/Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/Income'
+              type: object
         "400":
           description: Malformed JSON
           schema:
@@ -1681,15 +2106,36 @@ paths:
         name: id
         required: true
         type: string
+      - description: Page number (default 1)
+        in: query
+        minimum: 1
+        name: page
+        type: integer
+      - description: Items per page (default 20, at most 100)
+        in: query
+        maximum: 100
+        minimum: 1
+        name: pageSize
+        type: integer
       produces:
       - application/json
       responses:
         "200":
           description: OK
           schema:
-            items:
-              $ref: '#/definitions/Income'
-            type: array
+            allOf:
+            - $ref: '#/definitions/Response'
+            - properties:
+                data:
+                  allOf:
+                  - $ref: '#/definitions/Page'
+                  - properties:
+                      items:
+                        items:
+                          $ref: '#/definitions/Income'
+                        type: array
+                    type: object
+              type: object
         "401":
           description: Unauthorized
           schema:
@@ -1725,7 +2171,12 @@ paths:
         "200":
           description: OK
           schema:
-            $ref: '#/definitions/Income'
+            allOf:
+            - $ref: '#/definitions/Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/Income'
+              type: object
         "400":
           description: Malformed JSON
           schema:
@@ -1771,7 +2222,12 @@ paths:
         "200":
           description: OK
           schema:
-            $ref: '#/definitions/User'
+            allOf:
+            - $ref: '#/definitions/Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/User'
+              type: object
         "401":
           description: Missing or invalid token, or the account was deleted
           schema:
@@ -1798,7 +2254,12 @@ paths:
         "200":
           description: OK
           schema:
-            $ref: '#/definitions/User'
+            allOf:
+            - $ref: '#/definitions/Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/User'
+              type: object
         "400":
           description: Malformed JSON
           schema:
@@ -1816,6 +2277,91 @@ paths:
       summary: Update my account
       tags:
       - me
+  /projection:
+    get:
+      description: Income, expenses (net of refunds) and the balance carried over,
+        month by month, with a breakdown. Without parameters it returns the current
+        month. `from` is raised to the month of the first record and `to` is lowered
+        to the current month + 11; long ranges come in pages of `limit` months, and
+        `page.next` is the `from` of the next one. Past months are flagged PAST, the
+        current one CURRENT, later ones FUTURE.
+      parameters:
+      - description: First month (YYYY-MM), the current one by default
+        in: query
+        name: from
+        type: string
+      - description: Last month (YYYY-MM), the current one by default
+        in: query
+        name: to
+        type: string
+      - description: Months per page (default 12, at most 24)
+        in: query
+        maximum: 24
+        minimum: 1
+        name: limit
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/Projection'
+              type: object
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/Error'
+        "422":
+          description: Invalid month or limit, to before from, or from after the last
+            month
+          schema:
+            $ref: '#/definitions/Error'
+      security:
+      - BearerAuth: []
+      summary: Get the monthly projection
+      tags:
+      - projection
+  /projection/{month}:
+    get:
+      description: The month's summary plus every income, expense, installment and
+        recurring occurrence that counts in it, ordered by date. Item amounts are
+        signed as they affect the balance (incomes and refunds positive).
+      parameters:
+      - description: Month (YYYY-MM)
+        in: path
+        name: month
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/ProjectionMonth'
+              type: object
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/Error'
+        "422":
+          description: Invalid month, or after the last month that can be projected
+          schema:
+            $ref: '#/definitions/Error'
+      security:
+      - BearerAuth: []
+      summary: Get a projected month with its items
+      tags:
+      - projection
   /recurring-expenses:
     get:
       description: The occurrences of every recurring expense active in the range.
@@ -1834,15 +2380,36 @@ paths:
         name: to
         required: true
         type: string
+      - description: Page number (default 1)
+        in: query
+        minimum: 1
+        name: page
+        type: integer
+      - description: Items per page (default 20, at most 100)
+        in: query
+        maximum: 100
+        minimum: 1
+        name: pageSize
+        type: integer
       produces:
       - application/json
       responses:
         "200":
           description: OK
           schema:
-            items:
-              $ref: '#/definitions/RecurringExpenseOccurrence'
-            type: array
+            allOf:
+            - $ref: '#/definitions/Response'
+            - properties:
+                data:
+                  allOf:
+                  - $ref: '#/definitions/Page'
+                  - properties:
+                      items:
+                        items:
+                          $ref: '#/definitions/RecurringExpenseOccurrence'
+                        type: array
+                    type: object
+              type: object
         "401":
           description: Unauthorized
           schema:
@@ -1874,7 +2441,12 @@ paths:
         "201":
           description: Created
           schema:
-            $ref: '#/definitions/RecurringExpense'
+            allOf:
+            - $ref: '#/definitions/Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/RecurringExpense'
+              type: object
         "400":
           description: Malformed JSON
           schema:
@@ -1933,7 +2505,12 @@ paths:
         "200":
           description: OK
           schema:
-            $ref: '#/definitions/RecurringExpense'
+            allOf:
+            - $ref: '#/definitions/Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/RecurringExpense'
+              type: object
         "401":
           description: Unauthorized
           schema:
@@ -1977,7 +2554,12 @@ paths:
         "200":
           description: OK
           schema:
-            $ref: '#/definitions/RecurringExpense'
+            allOf:
+            - $ref: '#/definitions/Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/RecurringExpense'
+              type: object
         "400":
           description: Malformed JSON
           schema:
@@ -2082,15 +2664,36 @@ paths:
         name: id
         required: true
         type: string
+      - description: Page number (default 1)
+        in: query
+        minimum: 1
+        name: page
+        type: integer
+      - description: Items per page (default 20, at most 100)
+        in: query
+        maximum: 100
+        minimum: 1
+        name: pageSize
+        type: integer
       produces:
       - application/json
       responses:
         "200":
           description: OK
           schema:
-            items:
-              $ref: '#/definitions/RecurringExpense'
-            type: array
+            allOf:
+            - $ref: '#/definitions/Response'
+            - properties:
+                data:
+                  allOf:
+                  - $ref: '#/definitions/Page'
+                  - properties:
+                      items:
+                        items:
+                          $ref: '#/definitions/RecurringExpense'
+                        type: array
+                    type: object
+              type: object
         "401":
           description: Unauthorized
           schema:
@@ -2126,7 +2729,12 @@ paths:
         "200":
           description: OK
           schema:
-            $ref: '#/definitions/RecurringExpense'
+            allOf:
+            - $ref: '#/definitions/Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/RecurringExpense'
+              type: object
         "400":
           description: Malformed JSON
           schema:

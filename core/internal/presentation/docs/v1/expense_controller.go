@@ -13,7 +13,7 @@ type ExpenseController interface {
 	//	@Produce		json
 	//	@Security		BearerAuth
 	//	@Param			body	body		dto.CreateExpenseRequestDTO	true	"New expense"
-	//	@Success		201		{object}	dto.ExpenseDTO
+	//	@Success		201		{object}	shared.Response{data=dto.ExpenseDTO}
 	//	@Failure		400		{object}	shared.ErrorResponse	"Malformed JSON"
 	//	@Failure		401		{object}	shared.ErrorResponse
 	//	@Failure		404		{object}	shared.ErrorResponse	"Unknown bank account or card"
@@ -30,7 +30,9 @@ type ExpenseController interface {
 	//	@Param		from			query		string	false	"First purchase date (YYYY-MM-DD)"	format(date)
 	//	@Param		to				query		string	false	"Last purchase date (YYYY-MM-DD)"	format(date)
 	//	@Param		bankAccountId	query		string	false	"Only expenses charged to this bank account"
-	//	@Success	200				{array}		dto.ExpenseDTO
+	//	@Param	page	query				int				false				"Page number (default 1)"				minimum(1)
+	//	@Param	pageSize	query				int				false				"Items per page (default 20, at most 100)"				minimum(1)				maximum(100)
+	//	@Success	200				{object}				shared.Response{data=shared.Page{items=[]dto.ExpenseDTO}}
 	//	@Failure	401				{object}	shared.ErrorResponse
 	//	@Failure	422				{object}	shared.ErrorResponse	"Invalid date"
 	//	@Router		/expenses [get]
@@ -43,7 +45,7 @@ type ExpenseController interface {
 	//	@Produce	json
 	//	@Security	BearerAuth
 	//	@Param		id	path		string	true	"Expense ID"
-	//	@Success	200	{object}	dto.ExpenseDTO
+	//	@Success	200	{object}	shared.Response{data=dto.ExpenseDTO}
 	//	@Failure	401	{object}	shared.ErrorResponse
 	//	@Failure	404	{object}	shared.ErrorResponse
 	//	@Router		/expenses/{id} [get]

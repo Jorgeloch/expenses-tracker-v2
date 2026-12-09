@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"github.com/jorgeloch/expreses_tracker/core/internal/domain/entity"
+	"github.com/jorgeloch/expreses_tracker/core/internal/domain/repository"
 	"github.com/jorgeloch/expreses_tracker/core/internal/domain/valueobject"
 	"gorm.io/gorm"
 )
@@ -67,16 +68,11 @@ func (r BankAccountRepository) FindByID(ctx context.Context, userID, id valueobj
 }
 
 // ListByUser implements repository.IBankAccountRepository.
-func (r BankAccountRepository) ListByUser(ctx context.Context, userID valueobject.ID) ([]entity.BankAccount, error) {
+func (r BankAccountRepository) ListByUser(ctx context.Context, userID valueobject.ID, page repository.Page) (repository.Paged[entity.BankAccount], error) {
 	var models []bankAccountModel
-	if err := conn(ctx, r.DB).Where("user_id = ?", userID.Value).Order("created_at, id").Find(&models).Error; err != nil {
-		return nil, err
-	}
-	accounts := make([]entity.BankAccount, len(models))
-	for i, m := range models {
-		accounts[i] = m.toEntity()
-	}
-	return accounts, nil
+	q := conn(ctx, r.DB).Where("user_id = ?", userID.Value)
+	total, err := findPage(q, "created_at, id", page, nil, &models)
+	return mapPaged(models, total, bankAccountModel.toEntity), err
 }
 
 // Update implements repository.IBankAccountRepository.

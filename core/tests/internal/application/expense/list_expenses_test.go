@@ -25,20 +25,20 @@ func TestListExpenses(t *testing.T) {
 	other, _ := ts.UserContext(t)
 	_, _ = f.create.Execute(other, dto.CreateExpenseRequestDTO{Description: "Not mine", Amount: "9", Method: "CASH", Date: "2026-11-01"})
 
-	all, _ := f.list.Execute(ctx, dto.ListExpensesRequestDTO{})
+	all, _ := ts.Items(f.list.Execute(ctx, dto.ListExpensesRequestDTO{}))
 	if len(all) != 3 || all[0].Description != "Dec cash" {
 		t.Errorf("all = %+v (newest first, own only)", all)
 	}
-	if got, _ := f.list.Execute(ctx, dto.ListExpensesRequestDTO{From: "2026-11-01", To: "2026-12-31"}); len(got) != 2 {
+	if got, _ := ts.Items(f.list.Execute(ctx, dto.ListExpensesRequestDTO{From: "2026-11-01", To: "2026-12-31"})); len(got) != 2 {
 		t.Errorf("date range = %d expenses, want 2", len(got))
 	}
-	if got, _ := f.list.Execute(ctx, dto.ListExpensesRequestDTO{BankAccountID: a.ID.String()}); len(got) != 1 || got[0].Description != "Nov credit" {
+	if got, _ := ts.Items(f.list.Execute(ctx, dto.ListExpensesRequestDTO{BankAccountID: a.ID.String()})); len(got) != 1 || got[0].Description != "Nov credit" {
 		t.Errorf("by account = %+v", got)
 	}
-	if got, err := f.list.Execute(ctx, dto.ListExpensesRequestDTO{BankAccountID: "nope"}); err != nil || len(got) != 0 {
+	if got, err := ts.Items(f.list.Execute(ctx, dto.ListExpensesRequestDTO{BankAccountID: "nope"})); err != nil || len(got) != 0 {
 		t.Errorf("unknown account = %+v, %v; want empty", got, err)
 	}
-	if _, err := f.list.Execute(ctx, dto.ListExpensesRequestDTO{From: "2026-12-01", To: "2026-11-01"}); !errors.Is(err, domainerr.ErrValidation) {
+	if _, err := ts.Items(f.list.Execute(ctx, dto.ListExpensesRequestDTO{From: "2026-12-01", To: "2026-11-01"})); !errors.Is(err, domainerr.ErrValidation) {
 		t.Errorf("inverted range = %v, want validation error", err)
 	}
 }

@@ -64,12 +64,12 @@ func (uc ConfirmInvoiceImport) addRows(ctx context.Context, imp entity.InvoiceIm
 	if err != nil {
 		return err
 	}
-	existing, err := uc.Cards.ListByBankAccount(ctx, imp.UserID, account.ID)
+	existing, err := uc.Cards.ListByBankAccount(ctx, imp.UserID, account.ID, repository.All)
 	if err != nil {
 		return err
 	}
-	cards := make(map[string]entity.Card, len(existing))
-	for _, c := range existing {
+	cards := make(map[string]entity.Card, len(existing.Items))
+	for _, c := range existing.Items {
 		cards[c.LastDigits] = c
 	}
 

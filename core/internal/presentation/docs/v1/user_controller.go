@@ -13,7 +13,7 @@ type UserController interface {
 	//	@Accept			json
 	//	@Produce		json
 	//	@Param			body	body		dto.RegisterUserRequestDTO	true	"New account"
-	//	@Success		201		{object}	dto.RegisterUserResponseDTO
+	//	@Success		201		{object}	shared.Response{data=dto.RegisterUserResponseDTO}
 	//	@Failure		400		{object}	shared.ErrorResponse	"Malformed JSON"
 	//	@Failure		409		{object}	shared.ErrorResponse	"Email already registered"
 	//	@Failure		422		{object}	shared.ErrorResponse	"Invalid name, email or password"
@@ -28,7 +28,7 @@ type UserController interface {
 	//	@Accept			json
 	//	@Produce		json
 	//	@Param			body	body		dto.LoginUserRequestDTO	true	"Credentials"
-	//	@Success		200		{object}	dto.LoginUserResponseDTO
+	//	@Success		200		{object}	shared.Response{data=dto.LoginUserResponseDTO}
 	//	@Failure		400		{object}	shared.ErrorResponse	"Malformed JSON"
 	//	@Failure		401		{object}	shared.ErrorResponse	"Invalid email or password"
 	//	@Router			/auth/login [post]
@@ -40,7 +40,7 @@ type UserController interface {
 	//	@Tags		me
 	//	@Produce	json
 	//	@Security	BearerAuth
-	//	@Success	200	{object}	dto.UserDTO
+	//	@Success	200	{object}	shared.Response{data=dto.UserDTO}
 	//	@Failure	401	{object}	shared.ErrorResponse	"Missing or invalid token, or the account was deleted"
 	//	@Router		/me [get]
 	GetMe(c *gin.Context)
@@ -54,7 +54,7 @@ type UserController interface {
 	//	@Produce		json
 	//	@Security		BearerAuth
 	//	@Param			body	body		dto.UpdateMeRequestDTO	true	"Fields to change"
-	//	@Success		200		{object}	dto.UserDTO
+	//	@Success		200		{object}	shared.Response{data=dto.UserDTO}
 	//	@Failure		400		{object}	shared.ErrorResponse	"Malformed JSON"
 	//	@Failure		401		{object}	shared.ErrorResponse
 	//	@Failure		422		{object}	shared.ErrorResponse	"Invalid value"

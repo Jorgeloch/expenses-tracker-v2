@@ -68,7 +68,12 @@ func (ctl IncomeController) Get(c *gin.Context) {
 
 // Series handles GET /incomes/:id/series.
 func (ctl IncomeController) Series(c *gin.Context) {
-	out, err := ctl.series.Execute(c.Request.Context(), c.Param("id"))
+	var req dto.GetIncomeSeriesRequestDTO
+	if !shared.BindQuery(c, &req) {
+		return
+	}
+	req.ID = c.Param("id")
+	out, err := ctl.series.Execute(c.Request.Context(), req)
 	shared.Respond(c, http.StatusOK, out, err)
 }
 

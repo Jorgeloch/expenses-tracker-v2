@@ -36,7 +36,7 @@ func (r *InMemoryExpenses) FindByID(_ context.Context, userID, id valueobject.ID
 }
 
 // ListByUser implements repository.IExpenseRepository.
-func (r *InMemoryExpenses) ListByUser(_ context.Context, userID valueobject.ID, f repository.ExpenseFilter) ([]repository.ExpenseWithInstallments, error) {
+func (r *InMemoryExpenses) ListByUser(_ context.Context, userID valueobject.ID, f repository.ExpenseFilter, page repository.Page) (repository.Paged[repository.ExpenseWithInstallments], error) {
 	out := r.live(func(e repository.ExpenseWithInstallments) bool {
 		x := e.Expense
 		return x.UserID == userID &&
@@ -45,7 +45,7 @@ func (r *InMemoryExpenses) ListByUser(_ context.Context, userID valueobject.ID, 
 			(f.BankAccountID == nil || (x.BankAccountID != nil && *x.BankAccountID == *f.BankAccountID))
 	})
 	slices.SortStableFunc(out, func(a, b repository.ExpenseWithInstallments) int { return b.Expense.Date.Compare(a.Expense.Date) })
-	return out, nil
+	return pageOf(out, page), nil
 }
 
 // SoftDelete implements repository.IExpenseRepository.

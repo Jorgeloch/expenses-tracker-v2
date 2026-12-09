@@ -13,7 +13,7 @@ func TestGetRecurringExpenseSeries(t *testing.T) {
 	r := f.rent(t, ctx)
 	next, _ := f.update.Execute(ctx, dto.UpdateRecurringExpenseRequestDTO{ID: r.ID, From: "2026-07-01", Amount: ts.Ptr("1950")})
 
-	series, err := f.series.Execute(ctx, next.ID)
+	series, err := ts.Items(f.series.Execute(ctx, dto.GetRecurringExpenseSeriesRequestDTO{ID: next.ID}))
 	if err != nil || len(series) != 2 || series[0].ID != r.ID || series[1].ID != next.ID {
 		t.Errorf("series = %+v, %v", series, err)
 	}

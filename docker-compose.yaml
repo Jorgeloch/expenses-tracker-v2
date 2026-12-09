@@ -1,0 +1,26 @@
+# Local development services. The API itself runs with `go run ./cmd/api` from core/.
+#
+#   docker compose up -d postgres
+#
+# Creates two databases: `expenses` (development) and `expenses_test` (integration tests,
+# emptied by every test run).
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: expenses
+      POSTGRES_PASSWORD: expenses
+      POSTGRES_DB: expenses
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./docker/postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U expenses -d expenses"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  postgres-data:

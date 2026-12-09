@@ -65,3 +65,37 @@ func TestProjectionRoutes(t *testing.T) {
 		t.Errorf("without a token = %d, want 401", status)
 	}
 }
+
+func TestProjectionIgnoresReceivableTagging(t *testing.T) {
+	s := newReceivableScenario(t)
+	month := func() map[string]any {
+		return ts.MustCall(t, s.srv, http.StatusOK, http.MethodGet, "/api/v1/projection", s.token, "")["months"].([]any)[0].(map[string]any)
+	}
+	tagged := month()
+	ts.MustCall(t, s.srv, http.StatusOK, http.MethodPut, "/api/v1/expenses/"+s.expense+"/tags", s.token, `{"tags":[]}`)
+	if untagged := month(); untagged["expenses"] != tagged["expenses"] || untagged["income"] != tagged["income"] {
+		t.Errorf("tagging an expense for a person changed the projection: %v vs %v", tagged, untagged)
+	}
+	ts.MustCall(t, s.srv, http.StatusOK, http.MethodPut, "/api/v1/expenses/"+s.expense+"/tags", s.token, `{"tags":[{"tagId":"`+s.luiza+`"}]}`)
+	ts.MustCall(t, s.srv, http.StatusCreated, http.MethodPost, "/api/v1/incomes", s.token, `{"description":"Pix","amount":"236.84","date":"2026-12-09"}`)
+	repaid := month()
+	if repaid["expenses"] != tagged["expenses"] || repaid["income"] != "236.84" {
+		t.Errorf("a repayment is an income of the month: %v", repaid)
+	}
+}
+
+func TestProjectionLimitZeroIsRejected(t *testing.T) {
+	srv := ts.NewServer(t, ts.ServerOptions{Clock: ts.FixedClock(2026, time.December, 8)})
+	token := ts.RegisterAndLogin(t, srv)
+	for path, want := range map[string]int{
+		"/api/v1/projection?limit=0":   http.StatusUnprocessableEntity,
+		"/api/v1/projection?limit=25":  http.StatusUnprocessableEntity,
+		"/api/v1/projection?limit=abc": http.StatusBadRequest,
+		"/api/v1/projection":           http.StatusOK,
+		"/api/v1/projection?limit=24":  http.StatusOK,
+	} {
+		if status, body := ts.Call(t, srv, http.MethodGet, path, token, ""); status != want {
+			t.Errorf("%s = %d %v, want %d", path, status, body, want)
+		}
+	}
+}

@@ -18,7 +18,7 @@ func TestListBanks(t *testing.T) {
 }
 
 func TestListBanksPages(t *testing.T) {
-	req := dto.ListBanksRequestDTO{PageRequestDTO: appdto.PageRequestDTO{Page: 2, PageSize: 1}}
+	req := dto.ListBanksRequestDTO{PageRequestDTO: appdto.PageRequestDTO{Page: ts.Ptr(2), PageSize: ts.Ptr(1)}}
 	page, err := bank.ListBanks{Banks: ts.InMemoryBanks{}}.Execute(context.Background(), req)
 	if err != nil || page.TotalItems != 2 || page.TotalPages != 2 || len(page.Items) != 1 || page.Items[0].Code != "nubank" {
 		t.Errorf("page 2 = %+v, %v", page, err)

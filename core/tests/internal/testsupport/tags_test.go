@@ -120,3 +120,33 @@ func TestFakeDetachRulesAndRuleCascade(t *testing.T) {
 		t.Errorf("assignment = %+v", got)
 	}
 }
+
+func TestFakeListByTags(t *testing.T) {
+	r := ts.NewRepositories()
+	ctx, me := ts.UserContext(t)
+	_, you := ts.UserContext(t)
+	a, _ := valueobject.GenerateID()
+	b, _ := valueobject.GenerateID()
+	add := func(user valueobject.ID, kind valueobject.TaggedKind, tag valueobject.ID) entity.TagAssignment {
+		item, _ := valueobject.GenerateID()
+		x, _ := entity.NewTagAssignment(user, kind, item, tag, valueobject.TagManual, nil, nil)
+		if err := r.TagAssignments.Create(ctx, []entity.TagAssignment{x}); err != nil {
+			t.Fatal(err)
+		}
+		return x
+	}
+	add(me, valueobject.TaggedExpense, a)
+	add(me, valueobject.TaggedIncome, a)
+	gone := add(me, valueobject.TaggedRecurringExpense, a)
+	add(me, valueobject.TaggedIncome, b)
+	add(you, valueobject.TaggedIncome, a)
+	_ = r.TagAssignments.Remove(ctx, me, []valueobject.ID{gone.ID}, true)
+
+	got, err := r.TagAssignments.ListByTags(ctx, me, []valueobject.ID{a})
+	if err != nil || len(got) != 2 {
+		t.Errorf("live assignments of the tag, scoped to the user: %d, %v", len(got), err)
+	}
+	if got, _ := r.TagAssignments.ListByTags(ctx, me, nil); len(got) != 0 {
+		t.Errorf("no tags: %d", len(got))
+	}
+}

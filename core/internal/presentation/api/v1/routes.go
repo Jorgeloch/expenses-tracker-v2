@@ -14,7 +14,9 @@ import (
 	"github.com/jorgeloch/expreses_tracker/core/internal/application/income"
 	"github.com/jorgeloch/expreses_tracker/core/internal/application/invoiceimport"
 	"github.com/jorgeloch/expreses_tracker/core/internal/application/projection"
+	"github.com/jorgeloch/expreses_tracker/core/internal/application/receivable"
 	"github.com/jorgeloch/expreses_tracker/core/internal/application/recurringexpense"
+	"github.com/jorgeloch/expreses_tracker/core/internal/application/report"
 	"github.com/jorgeloch/expreses_tracker/core/internal/application/tag"
 	"github.com/jorgeloch/expreses_tracker/core/internal/application/tagrule"
 	"github.com/jorgeloch/expreses_tracker/core/internal/application/user"
@@ -95,6 +97,10 @@ type Deps struct {
 	GetProjection      projection.GetProjection
 	GetProjectionMonth projection.GetProjectionMonth
 
+	ListReceivables     receivable.ListReceivables
+	ListReceivableLines receivable.ListReceivableLines
+	GetTagReport        report.GetTagReport
+
 	Tokens shared.TokenVerifier
 }
 
@@ -163,6 +169,12 @@ func Mount(r gin.IRouter, deps Deps) {
 	projections := NewProjectionController(deps)
 	authed.GET("/projection", projections.Get)
 	authed.GET("/projection/:month", projections.Month)
+
+	receivables := NewReceivableController(deps)
+	authed.GET("/receivables", receivables.List)
+	authed.GET("/receivables/:tagId", receivables.Lines)
+
+	authed.GET("/reports/tags", NewReportController(deps).Tags)
 }
 
 // seriesController is what incomes and recurring expenses have in common.

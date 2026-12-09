@@ -188,6 +188,13 @@ func (r *InMemoryTagAssignments) ListByItems(_ context.Context, userID valueobje
 	return assignments(r.live(ofItems(userID, kind, ids))), nil
 }
 
+// ListByTags implements repository.ITagAssignmentRepository.
+func (r *InMemoryTagAssignments) ListByTags(_ context.Context, userID valueobject.ID, tagIDs []valueobject.ID) ([]entity.TagAssignment, error) {
+	return assignments(r.live(func(a TagAssignmentRow) bool {
+		return a.UserID == userID && slices.Contains(tagIDs, a.TagID)
+	})), nil
+}
+
 // ListDismissed implements repository.ITagAssignmentRepository.
 func (r *InMemoryTagAssignments) ListDismissed(_ context.Context, userID valueobject.ID, kind valueobject.TaggedKind, ids []valueobject.ID) ([]entity.TagAssignment, error) {
 	of := ofItems(userID, kind, ids)

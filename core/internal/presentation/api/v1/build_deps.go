@@ -6,10 +6,13 @@ import (
 	"github.com/jorgeloch/expreses_tracker/core/internal/application/bankaccount"
 	"github.com/jorgeloch/expreses_tracker/core/internal/application/card"
 	"github.com/jorgeloch/expreses_tracker/core/internal/application/expense"
+	"github.com/jorgeloch/expreses_tracker/core/internal/application/history"
 	"github.com/jorgeloch/expreses_tracker/core/internal/application/income"
 	"github.com/jorgeloch/expreses_tracker/core/internal/application/invoiceimport"
 	"github.com/jorgeloch/expreses_tracker/core/internal/application/projection"
+	"github.com/jorgeloch/expreses_tracker/core/internal/application/receivable"
 	"github.com/jorgeloch/expreses_tracker/core/internal/application/recurringexpense"
+	"github.com/jorgeloch/expreses_tracker/core/internal/application/report"
 	"github.com/jorgeloch/expreses_tracker/core/internal/application/tag"
 	"github.com/jorgeloch/expreses_tracker/core/internal/application/tagging"
 	"github.com/jorgeloch/expreses_tracker/core/internal/application/tagrule"
@@ -67,6 +70,10 @@ type ImportServices struct {
 // so both always run the same wiring.
 func BuildDeps(r Repositories, s Services) Deps {
 	tagger := tagging.Tagger{Tags: r.Tags, Rules: r.TagRules, Assignments: r.TagAssignments}
+	loader := history.Loader{
+		Accounts: r.BankAccounts, Expenses: r.Expenses, Incomes: r.Incomes,
+		RecurringExpenses: r.RecurringExpenses, Overrides: r.Overrides,
+	}
 	return Deps{
 		RegisterUser: user.RegisterUser{Users: r.Users, Hasher: s.Hasher, Tokens: s.Tokens, Tx: r.Tx},
 		LoginUser:    user.LoginUser{Users: r.Users, Hasher: s.Hasher, Tokens: s.Tokens, DummyHash: s.DummyHash},
@@ -163,6 +170,10 @@ func BuildDeps(r Repositories, s Services) Deps {
 			Accounts: r.BankAccounts, Expenses: r.Expenses, Incomes: r.Incomes,
 			RecurringExpenses: r.RecurringExpenses, Overrides: r.Overrides, Clock: s.Clock,
 		},
+
+		ListReceivables:     receivable.ListReceivables{Tags: r.Tags, Assignments: r.TagAssignments, History: loader, Clock: s.Clock},
+		ListReceivableLines: receivable.ListReceivableLines{Tags: r.Tags, Assignments: r.TagAssignments, History: loader, Clock: s.Clock},
+		GetTagReport:        report.GetTagReport{Tags: r.Tags, Assignments: r.TagAssignments, History: loader, Clock: s.Clock},
 
 		Tokens: s.Tokens,
 	}

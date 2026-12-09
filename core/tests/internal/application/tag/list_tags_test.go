@@ -19,11 +19,11 @@ func TestListTags(t *testing.T) {
 	f.mustCreate(t, ctx, "bob", true)
 	f.mustCreate(t, other, "zed", false)
 
-	page, err := f.list.Execute(ctx, dto.ListTagsRequestDTO{PageRequestDTO: appdto.PageRequestDTO{PageSize: 2}})
+	page, err := f.list.Execute(ctx, dto.ListTagsRequestDTO{PageRequestDTO: appdto.PageRequestDTO{PageSize: ts.Ptr(2)}})
 	if err != nil || page.TotalItems != 3 || page.TotalPages != 2 || len(page.Items) != 2 || page.Items[0].Name != "Alice" || page.Items[1].Name != "bob" {
 		t.Fatalf("page 1 = %+v, %v", page, err)
 	}
-	page, _ = f.list.Execute(ctx, dto.ListTagsRequestDTO{PageRequestDTO: appdto.PageRequestDTO{Page: 2, PageSize: 2}})
+	page, _ = f.list.Execute(ctx, dto.ListTagsRequestDTO{PageRequestDTO: appdto.PageRequestDTO{Page: ts.Ptr(2), PageSize: ts.Ptr(2)}})
 	if len(page.Items) != 1 || page.Items[0].Name != "carol" {
 		t.Errorf("page 2 = %+v", page)
 	}
@@ -44,7 +44,7 @@ func TestListTagsValidation(t *testing.T) {
 	if _, err := f.list.Execute(ctx, dto.ListTagsRequestDTO{Person: "maybe"}); !errors.Is(err, domainerr.ErrValidation) {
 		t.Errorf("bad person = %v, want validation error", err)
 	}
-	if _, err := f.list.Execute(ctx, dto.ListTagsRequestDTO{PageRequestDTO: appdto.PageRequestDTO{PageSize: 101}}); !errors.Is(err, domainerr.ErrValidation) {
+	if _, err := f.list.Execute(ctx, dto.ListTagsRequestDTO{PageRequestDTO: appdto.PageRequestDTO{PageSize: ts.Ptr(101)}}); !errors.Is(err, domainerr.ErrValidation) {
 		t.Errorf("bad page size = %v, want validation error", err)
 	}
 }

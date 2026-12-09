@@ -72,7 +72,7 @@ func TestGetProjectionPages(t *testing.T) {
 	})
 
 	t.Run("from is raised to the first record and pages chain", func(t *testing.T) {
-		req := dto.GetProjectionRequestDTO{From: "2020-01", To: "2027-02", Limit: 3}
+		req := dto.GetProjectionRequestDTO{From: "2020-01", To: "2027-02", Limit: ts.Ptr(3)}
 		var months []dto.MonthProjectionDTO
 		for pages := 0; ; pages++ {
 			if pages > 10 {
@@ -126,8 +126,8 @@ func TestGetProjectionValidation(t *testing.T) {
 		"bad from":            {From: "2026-13"},
 		"bad to":              {To: "dec"},
 		"to before from":      {From: "2027-01", To: "2026-12"},
-		"limit too big":       {Limit: 25},
-		"negative limit":      {Limit: -1},
+		"limit too big":       {Limit: ts.Ptr(25)},
+		"negative limit":      {Limit: ts.Ptr(-1)},
 		"from after the last": {From: "2027-12", To: "2027-12"},
 	} {
 		if _, err := f.get.Execute(ctx, req); !errors.Is(err, domainerr.ErrValidation) {
@@ -156,5 +156,23 @@ func TestGetProjectionOnlySeesTheUsersRecords(t *testing.T) {
 	}
 	if _, err := f.get.Execute(t.Context(), dto.GetProjectionRequestDTO{}); !errors.Is(err, domainerr.ErrUnauthorized) {
 		t.Errorf("without a user: %v", err)
+	}
+}
+
+func TestGetProjectionExplicitLimitMustBeInRange(t *testing.T) {
+	f := newFixture()
+	ctx, _ := ts.UserContext(t)
+	f.seed(t, ctx)
+	for _, limit := range []int{0, -1, 25} {
+		if _, err := f.get.Execute(ctx, dto.GetProjectionRequestDTO{Limit: ts.Ptr(limit)}); !errors.Is(err, domainerr.ErrValidation) {
+			t.Errorf("limit %d = %v, want a validation error", limit, err)
+		}
+	}
+	got, err := f.get.Execute(ctx, dto.GetProjectionRequestDTO{From: "2026-06", To: "2027-11"})
+	if err != nil || len(got.Months) != 12 {
+		t.Errorf("an absent limit is 12 months: %d, %v", len(got.Months), err)
+	}
+	if _, err := f.get.Execute(ctx, dto.GetProjectionRequestDTO{Limit: ts.Ptr(24)}); err != nil {
+		t.Errorf("limit 24: %v", err)
 	}
 }

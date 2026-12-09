@@ -415,3 +415,53 @@ func TestTagAssignmentTableRejectsInvalidShapes(t *testing.T) {
 		}
 	}
 }
+
+func TestTagAssignmentRepositoryListByTags(t *testing.T) {
+	db := openTestDB(t)
+	repo := persistence.TagAssignmentRepository{DB: db}
+	ctx, me := ownerContext(t, db, "me@example.com")
+	ctx2, you := ownerContext(t, db, "you@example.com")
+	a, b := storedTag(t, db, ctx, me, "a", true), storedTag(t, db, ctx, me, "b", false)
+	other := storedTag(t, db, ctx, me, "other", false)
+	theirs := storedTag(t, db, ctx2, you, "a", true)
+	expense := storedExpense(t, db, ctx, me, "x", day(2026, 1, 1))
+	share := percentShare(t, 2500)
+
+	onExpense := assignment(t, me, valueobject.TaggedExpense, expense.ID, a.ID, valueobject.TagManual, nil, share)
+	onIncome := assignment(t, me, valueobject.TaggedIncome, newItemID(t), a.ID, valueobject.TagManual, nil, nil)
+	onRecurring := assignment(t, me, valueobject.TaggedRecurringExpense, newItemID(t), b.ID, valueobject.TagManual, nil, amountShare(t, 1234))
+	removed := assignment(t, me, valueobject.TaggedIncome, newItemID(t), a.ID, valueobject.TagManual, nil, nil)
+	dismissed := assignment(t, me, valueobject.TaggedIncome, newItemID(t), b.ID, valueobject.TagManual, nil, nil)
+	unrelated := assignment(t, me, valueobject.TaggedIncome, newItemID(t), other.ID, valueobject.TagManual, nil, nil)
+	create(t, ctx, repo, onExpense, onIncome, onRecurring, removed, dismissed, unrelated)
+	create(t, ctx2, repo, assignment(t, you, valueobject.TaggedIncome, newItemID(t), theirs.ID, valueobject.TagManual, nil, nil))
+	if err := repo.Remove(ctx, me.ID, []valueobject.ID{removed.ID}, false); err != nil {
+		t.Fatal(err)
+	}
+	if err := repo.Remove(ctx, me.ID, []valueobject.ID{dismissed.ID}, true); err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := repo.ListByTags(ctx, me.ID, []valueobject.ID{a.ID, b.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ids := map[valueobject.ID]entity.TagAssignment{}
+	for _, g := range got {
+		ids[g.ID] = g
+	}
+	if len(got) != 3 || ids[onExpense.ID].Kind != valueobject.TaggedExpense || ids[onIncome.ID].Kind != valueobject.TaggedIncome ||
+		ids[onRecurring.ID].Kind != valueobject.TaggedRecurringExpense {
+		t.Fatalf("live assignments of the tags, every kind: %+v", got)
+	}
+	if !valueobject.SameShare(ids[onExpense.ID].Share, share) || ids[onRecurring.ID].Share == nil || ids[onRecurring.ID].Share.Amount.Cents != 1234 {
+		t.Errorf("shares lost: %+v", got)
+	}
+
+	if got, _ := repo.ListByTags(ctx2, you.ID, []valueobject.ID{a.ID}); len(got) != 0 {
+		t.Errorf("another user asking for my tag sees %d assignments", len(got))
+	}
+	if got, err := repo.ListByTags(ctx, me.ID, nil); err != nil || len(got) != 0 {
+		t.Errorf("no tags = %+v, %v", got, err)
+	}
+}

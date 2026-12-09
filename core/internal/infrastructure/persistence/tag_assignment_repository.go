@@ -95,6 +95,16 @@ func (r TagAssignmentRepository) ListByItems(ctx context.Context, userID valueob
 	return r.list(conn(ctx, r.DB), userID, kind, itemIDs)
 }
 
+// ListByTags implements repository.ITagAssignmentRepository.
+func (r TagAssignmentRepository) ListByTags(ctx context.Context, userID valueobject.ID, tagIDs []valueobject.ID) ([]entity.TagAssignment, error) {
+	if len(tagIDs) == 0 {
+		return nil, nil
+	}
+	var models []tagAssignmentModel
+	err := conn(ctx, r.DB).Where("user_id = ? AND tag_id IN ?", userID.Value, uuids(tagIDs)).Order("created_at, id").Find(&models).Error
+	return mapPaged(models, 0, tagAssignmentModel.toEntity).Items, err
+}
+
 // ListDismissed implements repository.ITagAssignmentRepository.
 func (r TagAssignmentRepository) ListDismissed(ctx context.Context, userID valueobject.ID, kind valueobject.TaggedKind, itemIDs []valueobject.ID) ([]entity.TagAssignment, error) {
 	return r.list(conn(ctx, r.DB).Unscoped().Where("dismissed"), userID, kind, itemIDs)

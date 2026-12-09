@@ -2539,6 +2539,205 @@ const docTemplatev1 = `{
                 }
             }
         },
+        "/receivables": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "One entry per person tag, by name, with zeros when nothing is owed. ` + "`" + `due` + "`" + ` is the person's part of what was already charged: installments and occurrences on a bill count once the bill's month has come, other expenses once their date has come. ` + "`" + `upcoming` + "`" + ` is their part of what is still to be charged: every remaining installment, but recurring expenses only up to the current month + 11. ` + "`" + `repaid` + "`" + ` sums the incomes tagged with them that are already received (future ones are listed as EXPECTED in the lines). ` + "`" + `balance` + "`" + ` = due - repaid, negative when they paid ahead. The projection is not affected: an expense paid for someone still leaves the account and the repayment is an income.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "receivables"
+                ],
+                "summary": "List what people owe me",
+                "parameters": [
+                    {
+                        "minimum": 1,
+                        "type": "integer",
+                        "description": "Page number (default 1)",
+                        "name": "page",
+                        "in": "query"
+                    },
+                    {
+                        "maximum": 100,
+                        "minimum": 1,
+                        "type": "integer",
+                        "description": "Items per page (default 20, at most 100)",
+                        "name": "pageSize",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "allOf": [
+                                                {
+                                                    "$ref": "#/definitions/Page"
+                                                },
+                                                {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "items": {
+                                                            "type": "array",
+                                                            "items": {
+                                                                "$ref": "#/definitions/Receivable"
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            ]
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    },
+                    "422": {
+                        "description": "Unprocessable Entity",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    }
+                }
+            }
+        },
+        "/receivables/{tagId}": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Newest first (month, then date). Owed lines are DUE or UPCOMING and carry the person's part (` + "`" + `amount` + "`" + `, negative for refunds) next to the full installment or occurrence (` + "`" + `itemAmount` + "`" + `) and the share used; repayments are RECEIVED, or EXPECTED when dated in the future. ` + "`" + `from` + "`" + `/` + "`" + `to` + "`" + ` filter by the line's month (the bill month for items on a bill).",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "receivables"
+                ],
+                "summary": "List the lines of what a person owes me",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Person tag ID",
+                        "name": "tagId",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "First month (YYYY-MM)",
+                        "name": "from",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Last month (YYYY-MM)",
+                        "name": "to",
+                        "in": "query"
+                    },
+                    {
+                        "enum": [
+                            "DUE",
+                            "UPCOMING",
+                            "RECEIVED",
+                            "EXPECTED"
+                        ],
+                        "type": "string",
+                        "description": "Only lines with this status",
+                        "name": "status",
+                        "in": "query"
+                    },
+                    {
+                        "minimum": 1,
+                        "type": "integer",
+                        "description": "Page number (default 1)",
+                        "name": "page",
+                        "in": "query"
+                    },
+                    {
+                        "maximum": 100,
+                        "minimum": 1,
+                        "type": "integer",
+                        "description": "Items per page (default 20, at most 100)",
+                        "name": "pageSize",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "allOf": [
+                                                {
+                                                    "$ref": "#/definitions/Page"
+                                                },
+                                                {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "items": {
+                                                            "type": "array",
+                                                            "items": {
+                                                                "$ref": "#/definitions/ReceivableLine"
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            ]
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    },
+                    "404": {
+                        "description": "Unknown tag, another user's, or not a person tag",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    },
+                    "422": {
+                        "description": "Invalid month, to before from, invalid status or page",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    }
+                }
+            }
+        },
         "/recurring-expenses": {
             "get": {
                 "security": [
@@ -3265,6 +3464,99 @@ const docTemplatev1 = `{
                     },
                     "422": {
                         "description": "Unknown tag, duplicate, or a share that does not fit",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    }
+                }
+            }
+        },
+        "/reports/tags": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Every tag of the user, by name, with what was spent (` + "`" + `expenses` + "`" + `, refunds subtract) and received (` + "`" + `incomes` + "`" + `) in the months from ` + "`" + `from` + "`" + ` to ` + "`" + `to` + "`" + ` (the current month by default). Amounts are the full amounts of the items carrying the tag, not a person's share, and an item with several tags counts in each, so the totals don't add up to the projection. ` + "`" + `to` + "`" + ` can be at most the current month + 11.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "reports"
+                ],
+                "summary": "Totals per tag",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "First month (YYYY-MM), the current one by default",
+                        "name": "from",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Last month (YYYY-MM), the current one by default",
+                        "name": "to",
+                        "in": "query"
+                    },
+                    {
+                        "minimum": 1,
+                        "type": "integer",
+                        "description": "Page number (default 1)",
+                        "name": "page",
+                        "in": "query"
+                    },
+                    {
+                        "maximum": 100,
+                        "minimum": 1,
+                        "type": "integer",
+                        "description": "Items per page (default 20, at most 100)",
+                        "name": "pageSize",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "allOf": [
+                                                {
+                                                    "$ref": "#/definitions/Page"
+                                                },
+                                                {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "items": {
+                                                            "type": "array",
+                                                            "items": {
+                                                                "$ref": "#/definitions/TagTotal"
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            ]
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    },
+                    "422": {
+                        "description": "Invalid month or page, to before from, or to after the current month + 11",
                         "schema": {
                             "$ref": "#/definitions/Error"
                         }
@@ -5106,6 +5398,120 @@ const docTemplatev1 = `{
                 }
             }
         },
+        "Receivable": {
+            "type": "object",
+            "properties": {
+                "balance": {
+                    "type": "string",
+                    "example": "236.84"
+                },
+                "color": {
+                    "type": "string",
+                    "example": "#1a2b3c"
+                },
+                "due": {
+                    "type": "string",
+                    "example": "236.84"
+                },
+                "name": {
+                    "type": "string",
+                    "example": "Luiza"
+                },
+                "repaid": {
+                    "type": "string",
+                    "example": "0.00"
+                },
+                "tagId": {
+                    "type": "string",
+                    "example": "0193a5c2-7d4e-7b1a-9f3c-2b8e4d6a1c20"
+                },
+                "upcoming": {
+                    "type": "string",
+                    "example": "473.68"
+                }
+            }
+        },
+        "ReceivableLine": {
+            "type": "object",
+            "properties": {
+                "amount": {
+                    "description": "Amount is the person's part: what they owe (negative for refunds) or the repayment\ncredited to them.",
+                    "type": "string",
+                    "example": "118.42"
+                },
+                "date": {
+                    "description": "Date is the income or occurrence date, or the purchase date of an installment.",
+                    "type": "string",
+                    "format": "date",
+                    "example": "2026-11-20"
+                },
+                "description": {
+                    "type": "string",
+                    "example": "Phone"
+                },
+                "installment": {
+                    "type": "string",
+                    "example": "1/3"
+                },
+                "itemAmount": {
+                    "description": "ItemAmount is the full installment, occurrence or income amount (positive).",
+                    "type": "string",
+                    "example": "236.84"
+                },
+                "kind": {
+                    "type": "string",
+                    "enum": [
+                        "INCOME",
+                        "RECURRING_INCOME",
+                        "CASH_EXPENSE",
+                        "INSTALLMENT",
+                        "RECURRING_EXPENSE"
+                    ],
+                    "example": "INSTALLMENT"
+                },
+                "month": {
+                    "description": "Month is the bill month for items on a bill, the month of the date otherwise.",
+                    "type": "string",
+                    "example": "2026-12"
+                },
+                "overridden": {
+                    "type": "boolean",
+                    "example": false
+                },
+                "refund": {
+                    "type": "boolean",
+                    "example": false
+                },
+                "seriesId": {
+                    "description": "SeriesID is set on recurring lines.",
+                    "type": "string",
+                    "example": "0193a5c2-7d4e-7b1a-9f3c-2b8e4d6a1c03"
+                },
+                "share": {
+                    "description": "Share is the share used; omitted when the person owes the whole amount, and on repayments.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/Share"
+                        }
+                    ]
+                },
+                "sourceId": {
+                    "description": "SourceID is the expense, income or recurring expense segment the line comes from.",
+                    "type": "string",
+                    "example": "0193a5c2-7d4e-7b1a-9f3c-2b8e4d6a1c03"
+                },
+                "status": {
+                    "type": "string",
+                    "enum": [
+                        "DUE",
+                        "UPCOMING",
+                        "RECEIVED",
+                        "EXPECTED"
+                    ],
+                    "example": "DUE"
+                }
+            }
+        },
         "Recurrence": {
             "type": "object",
             "required": [
@@ -5455,6 +5861,35 @@ const docTemplatev1 = `{
                     "description": "Priority: a lower number wins when two rules give the same tag; ties go to the older rule.",
                     "type": "integer",
                     "example": 0
+                }
+            }
+        },
+        "TagTotal": {
+            "type": "object",
+            "properties": {
+                "color": {
+                    "type": "string",
+                    "example": "#1a2b3c"
+                },
+                "expenses": {
+                    "type": "string",
+                    "example": "236.84"
+                },
+                "incomes": {
+                    "type": "string",
+                    "example": "0.00"
+                },
+                "isPerson": {
+                    "type": "boolean",
+                    "example": false
+                },
+                "name": {
+                    "type": "string",
+                    "example": "Trip"
+                },
+                "tagId": {
+                    "type": "string",
+                    "example": "0193a5c2-7d4e-7b1a-9f3c-2b8e4d6a1c20"
                 }
             }
         },

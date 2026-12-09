@@ -21,6 +21,8 @@ type TagSelection struct {
 type ITagAssignmentRepository interface {
 	// ListByItems returns the live assignments of the items.
 	ListByItems(ctx context.Context, userID valueobject.ID, kind valueobject.TaggedKind, itemIDs []valueobject.ID) ([]entity.TagAssignment, error)
+	// ListByTags returns the live assignments of the tags, of every kind; no tags, nothing.
+	ListByTags(ctx context.Context, userID valueobject.ID, tagIDs []valueobject.ID) ([]entity.TagAssignment, error)
 	// ListDismissed returns the assignments the user removed from the items by hand.
 	ListDismissed(ctx context.Context, userID valueobject.ID, kind valueobject.TaggedKind, itemIDs []valueobject.ID) ([]entity.TagAssignment, error)
 	// Create stores the assignments and clears the dismissal of the same (item, tag) pairs.

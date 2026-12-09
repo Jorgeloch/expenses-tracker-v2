@@ -31,6 +31,8 @@ ADR that supersedes the old one — ADRs are never rewritten (see
 | [0019](0019-shared-tagging-service.md) | Shared tagging service in application/tagging, per-module tag use cases | Accepted |
 | [0020](0020-person-share-arithmetic.md) | Person shares: exact sum, manual overflow refused, rule overflow skipped | Accepted |
 | [0021](0021-rule-deletion-and-dismissals.md) | Deleted rules leave MANUAL tags; every tag removed by hand is dismissed | Accepted |
+| [0022](0022-receivables-computed-on-read.md) | Receivables and tag totals computed on read, over a shared history loader | Accepted |
+| [0023](0023-person-share-allocation.md) | Person shares allocated per installment and occurrence; repayments split equally | Accepted |
 
 ## Template
 

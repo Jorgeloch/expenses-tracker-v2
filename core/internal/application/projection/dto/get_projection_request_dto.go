@@ -9,6 +9,7 @@ type GetProjectionRequestDTO struct {
 	// To is the last month (YYYY-MM); the current month by default. It is lowered to the
 	// last month that can be projected.
 	To string `form:"to"`
-	// Limit is how many months a page has (default 12, at most 24).
-	Limit int `form:"limit"`
+	// Limit is how many months a page has (default 12 when absent, at most 24; an explicit
+	// 0 is invalid).
+	Limit *int `form:"limit"`
 }

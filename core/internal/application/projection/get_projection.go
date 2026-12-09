@@ -52,9 +52,9 @@ func (uc GetProjection) Execute(ctx context.Context, in dto.GetProjectionRequest
 	if to.Before(from) {
 		return dto.ProjectionDTO{}, domainerr.Validation("to must not be before from")
 	}
-	limit := in.Limit
-	if limit == 0 {
-		limit = DefaultPageMonths
+	limit := DefaultPageMonths
+	if in.Limit != nil {
+		limit = *in.Limit
 	}
 	if limit < 1 || limit > MaxPageMonths {
 		return dto.ProjectionDTO{}, domainerr.Validation("limit must be between 1 and %d", MaxPageMonths)

@@ -30,16 +30,16 @@ func TestListTagRules(t *testing.T) {
 	mk("first new", 1)
 	f.mustCreate(t, other, "theirs", "x", theirTag)
 
-	page, err := f.list.Execute(ctx, dto.ListTagRulesRequestDTO{PageRequestDTO: appdto.PageRequestDTO{PageSize: 2}})
+	page, err := f.list.Execute(ctx, dto.ListTagRulesRequestDTO{PageRequestDTO: appdto.PageRequestDTO{PageSize: ts.Ptr(2)}})
 	if err != nil || page.TotalItems != 3 || page.TotalPages != 2 || len(page.Items) != 2 ||
 		page.Items[0].Name != "first old" || page.Items[1].Name != "first new" {
 		t.Fatalf("page 1 = %+v, %v", page, err)
 	}
-	page, _ = f.list.Execute(ctx, dto.ListTagRulesRequestDTO{PageRequestDTO: appdto.PageRequestDTO{Page: 2, PageSize: 2}})
+	page, _ = f.list.Execute(ctx, dto.ListTagRulesRequestDTO{PageRequestDTO: appdto.PageRequestDTO{Page: ts.Ptr(2), PageSize: ts.Ptr(2)}})
 	if len(page.Items) != 1 || page.Items[0].Name != "low" {
 		t.Errorf("page 2 = %+v", page)
 	}
-	if _, err := f.list.Execute(ctx, dto.ListTagRulesRequestDTO{PageRequestDTO: appdto.PageRequestDTO{Page: -1}}); !isValidation(err) {
+	if _, err := f.list.Execute(ctx, dto.ListTagRulesRequestDTO{PageRequestDTO: appdto.PageRequestDTO{Page: ts.Ptr(-1)}}); !isValidation(err) {
 		t.Errorf("bad page = %v", err)
 	}
 }

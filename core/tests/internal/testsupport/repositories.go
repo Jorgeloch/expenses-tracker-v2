@@ -1,6 +1,7 @@
 package testsupport
 
 import (
+	"github.com/jorgeloch/expreses_tracker/core/internal/application/history"
 	"github.com/jorgeloch/expreses_tracker/core/internal/application/tagging"
 	v1 "github.com/jorgeloch/expreses_tracker/core/internal/presentation/api/v1"
 )
@@ -63,4 +64,12 @@ func (r *Repositories) V1() v1.Repositories {
 // NewTagger builds the tagging service on top of the fakes, the way BuildDeps does.
 func NewTagger(r *Repositories) tagging.Tagger {
 	return tagging.Tagger{Tags: r.Tags, Rules: r.TagRules, Assignments: r.TagAssignments}
+}
+
+// NewHistory builds the history loader on top of the fakes, the way BuildDeps does.
+func NewHistory(r *Repositories) history.Loader {
+	return history.Loader{
+		Accounts: r.BankAccounts, Expenses: r.Expenses, Incomes: r.Incomes,
+		RecurringExpenses: r.RecurringExpenses, Overrides: r.Overrides,
+	}
 }

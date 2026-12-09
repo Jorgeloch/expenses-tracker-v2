@@ -823,6 +823,98 @@ definitions:
         example: 2026-12
         type: string
     type: object
+  Receivable:
+    properties:
+      balance:
+        example: "236.84"
+        type: string
+      color:
+        example: '#1a2b3c'
+        type: string
+      due:
+        example: "236.84"
+        type: string
+      name:
+        example: Luiza
+        type: string
+      repaid:
+        example: "0.00"
+        type: string
+      tagId:
+        example: 0193a5c2-7d4e-7b1a-9f3c-2b8e4d6a1c20
+        type: string
+      upcoming:
+        example: "473.68"
+        type: string
+    type: object
+  ReceivableLine:
+    properties:
+      amount:
+        description: |-
+          Amount is the person's part: what they owe (negative for refunds) or the repayment
+          credited to them.
+        example: "118.42"
+        type: string
+      date:
+        description: Date is the income or occurrence date, or the purchase date of
+          an installment.
+        example: "2026-11-20"
+        format: date
+        type: string
+      description:
+        example: Phone
+        type: string
+      installment:
+        example: 1/3
+        type: string
+      itemAmount:
+        description: ItemAmount is the full installment, occurrence or income amount
+          (positive).
+        example: "236.84"
+        type: string
+      kind:
+        enum:
+        - INCOME
+        - RECURRING_INCOME
+        - CASH_EXPENSE
+        - INSTALLMENT
+        - RECURRING_EXPENSE
+        example: INSTALLMENT
+        type: string
+      month:
+        description: Month is the bill month for items on a bill, the month of the
+          date otherwise.
+        example: 2026-12
+        type: string
+      overridden:
+        example: false
+        type: boolean
+      refund:
+        example: false
+        type: boolean
+      seriesId:
+        description: SeriesID is set on recurring lines.
+        example: 0193a5c2-7d4e-7b1a-9f3c-2b8e4d6a1c03
+        type: string
+      share:
+        allOf:
+        - $ref: '#/definitions/Share'
+        description: Share is the share used; omitted when the person owes the whole
+          amount, and on repayments.
+      sourceId:
+        description: SourceID is the expense, income or recurring expense segment
+          the line comes from.
+        example: 0193a5c2-7d4e-7b1a-9f3c-2b8e4d6a1c03
+        type: string
+      status:
+        enum:
+        - DUE
+        - UPCOMING
+        - RECEIVED
+        - EXPECTED
+        example: DUE
+        type: string
+    type: object
   Recurrence:
     properties:
       end:
@@ -1078,6 +1170,27 @@ definitions:
           ties go to the older rule.'
         example: 0
         type: integer
+    type: object
+  TagTotal:
+    properties:
+      color:
+        example: '#1a2b3c'
+        type: string
+      expenses:
+        example: "236.84"
+        type: string
+      incomes:
+        example: "0.00"
+        type: string
+      isPerson:
+        example: false
+        type: boolean
+      name:
+        example: Trip
+        type: string
+      tagId:
+        example: 0193a5c2-7d4e-7b1a-9f3c-2b8e4d6a1c20
+        type: string
     type: object
   UpdateBankAccountRequest:
     properties:
@@ -2778,6 +2891,139 @@ paths:
       summary: Get a projected month with its items
       tags:
       - projection
+  /receivables:
+    get:
+      description: 'One entry per person tag, by name, with zeros when nothing is
+        owed. `due` is the person''s part of what was already charged: installments
+        and occurrences on a bill count once the bill''s month has come, other expenses
+        once their date has come. `upcoming` is their part of what is still to be
+        charged: every remaining installment, but recurring expenses only up to the
+        current month + 11. `repaid` sums the incomes tagged with them that are already
+        received (future ones are listed as EXPECTED in the lines). `balance` = due
+        - repaid, negative when they paid ahead. The projection is not affected: an
+        expense paid for someone still leaves the account and the repayment is an
+        income.'
+      parameters:
+      - description: Page number (default 1)
+        in: query
+        minimum: 1
+        name: page
+        type: integer
+      - description: Items per page (default 20, at most 100)
+        in: query
+        maximum: 100
+        minimum: 1
+        name: pageSize
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/Response'
+            - properties:
+                data:
+                  allOf:
+                  - $ref: '#/definitions/Page'
+                  - properties:
+                      items:
+                        items:
+                          $ref: '#/definitions/Receivable'
+                        type: array
+                    type: object
+              type: object
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/Error'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/Error'
+      security:
+      - BearerAuth: []
+      summary: List what people owe me
+      tags:
+      - receivables
+  /receivables/{tagId}:
+    get:
+      description: Newest first (month, then date). Owed lines are DUE or UPCOMING
+        and carry the person's part (`amount`, negative for refunds) next to the full
+        installment or occurrence (`itemAmount`) and the share used; repayments are
+        RECEIVED, or EXPECTED when dated in the future. `from`/`to` filter by the
+        line's month (the bill month for items on a bill).
+      parameters:
+      - description: Person tag ID
+        in: path
+        name: tagId
+        required: true
+        type: string
+      - description: First month (YYYY-MM)
+        in: query
+        name: from
+        type: string
+      - description: Last month (YYYY-MM)
+        in: query
+        name: to
+        type: string
+      - description: Only lines with this status
+        enum:
+        - DUE
+        - UPCOMING
+        - RECEIVED
+        - EXPECTED
+        in: query
+        name: status
+        type: string
+      - description: Page number (default 1)
+        in: query
+        minimum: 1
+        name: page
+        type: integer
+      - description: Items per page (default 20, at most 100)
+        in: query
+        maximum: 100
+        minimum: 1
+        name: pageSize
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/Response'
+            - properties:
+                data:
+                  allOf:
+                  - $ref: '#/definitions/Page'
+                  - properties:
+                      items:
+                        items:
+                          $ref: '#/definitions/ReceivableLine'
+                        type: array
+                    type: object
+              type: object
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/Error'
+        "404":
+          description: Unknown tag, another user's, or not a person tag
+          schema:
+            $ref: '#/definitions/Error'
+        "422":
+          description: Invalid month, to before from, invalid status or page
+          schema:
+            $ref: '#/definitions/Error'
+      security:
+      - BearerAuth: []
+      summary: List the lines of what a person owes me
+      tags:
+      - receivables
   /recurring-expenses:
     get:
       description: The occurrences of every recurring expense active in the range.
@@ -3236,6 +3482,67 @@ paths:
       summary: Set the tags of a recurring expense's series
       tags:
       - recurring-expenses
+  /reports/tags:
+    get:
+      description: Every tag of the user, by name, with what was spent (`expenses`,
+        refunds subtract) and received (`incomes`) in the months from `from` to `to`
+        (the current month by default). Amounts are the full amounts of the items
+        carrying the tag, not a person's share, and an item with several tags counts
+        in each, so the totals don't add up to the projection. `to` can be at most
+        the current month + 11.
+      parameters:
+      - description: First month (YYYY-MM), the current one by default
+        in: query
+        name: from
+        type: string
+      - description: Last month (YYYY-MM), the current one by default
+        in: query
+        name: to
+        type: string
+      - description: Page number (default 1)
+        in: query
+        minimum: 1
+        name: page
+        type: integer
+      - description: Items per page (default 20, at most 100)
+        in: query
+        maximum: 100
+        minimum: 1
+        name: pageSize
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/Response'
+            - properties:
+                data:
+                  allOf:
+                  - $ref: '#/definitions/Page'
+                  - properties:
+                      items:
+                        items:
+                          $ref: '#/definitions/TagTotal'
+                        type: array
+                    type: object
+              type: object
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/Error'
+        "422":
+          description: Invalid month or page, to before from, or to after the current
+            month + 11
+          schema:
+            $ref: '#/definitions/Error'
+      security:
+      - BearerAuth: []
+      summary: Totals per tag
+      tags:
+      - reports
   /tag-rules:
     get:
       parameters:

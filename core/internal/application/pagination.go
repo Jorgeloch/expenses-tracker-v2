@@ -23,12 +23,12 @@ type PageRequest struct {
 
 // ParsePage validates the page selection of a listing, filling in the defaults.
 func ParsePage(in dto.PageRequestDTO) (PageRequest, error) {
-	p := PageRequest{Number: in.Page, Size: in.PageSize}
-	if p.Number == 0 {
-		p.Number = 1
+	p := PageRequest{Number: 1, Size: DefaultPageSize}
+	if in.Page != nil {
+		p.Number = *in.Page
 	}
-	if p.Size == 0 {
-		p.Size = DefaultPageSize
+	if in.PageSize != nil {
+		p.Size = *in.PageSize
 	}
 	if p.Number < 1 || p.Number > MaxPageNumber {
 		return PageRequest{}, domainerr.Validation("page must be between 1 and %d", MaxPageNumber)

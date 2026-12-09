@@ -111,7 +111,7 @@ func TestListExpensesLoadsTagsAndFiltersByThem(t *testing.T) {
 	}
 	// The total counts every match, not just the page.
 	page, _ := f.list.Execute(ctx, dto.ListExpensesRequestDTO{
-		TagFilterRequestDTO: appdto.TagFilterRequestDTO{Tags: a.ID.String()}, PageRequestDTO: appdto.PageRequestDTO{PageSize: 1},
+		TagFilterRequestDTO: appdto.TagFilterRequestDTO{Tags: a.ID.String()}, PageRequestDTO: appdto.PageRequestDTO{PageSize: ts.Ptr(1)},
 	})
 	if page.TotalItems != 2 || page.TotalPages != 2 || len(page.Items) != 1 {
 		t.Errorf("page = %+v", page)

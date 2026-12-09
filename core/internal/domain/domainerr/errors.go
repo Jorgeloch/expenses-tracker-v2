@@ -1,0 +1,27 @@
+// Package domainerr defines the error categories shared by every layer.
+//
+// Domain and application code wrap these sentinels (fmt.Errorf("%w: ...", ErrValidation))
+// so the HTTP layer can map an error to a status code with errors.Is, without knowing
+// which entity or use case produced it.
+package domainerr
+
+import (
+	"errors"
+	"fmt"
+)
+
+var (
+	// ErrValidation means the input breaks a domain rule (HTTP 422).
+	ErrValidation = errors.New("validation error")
+	// ErrNotFound means the resource doesn't exist or isn't visible to the current user (HTTP 404).
+	ErrNotFound = errors.New("not found")
+	// ErrConflict means the change clashes with existing data, e.g. a duplicate email (HTTP 409).
+	ErrConflict = errors.New("conflict")
+	// ErrUnauthorized means the caller isn't authenticated or the credentials are wrong (HTTP 401).
+	ErrUnauthorized = errors.New("unauthorized")
+)
+
+// Validation builds an ErrValidation with a formatted message.
+func Validation(format string, args ...any) error {
+	return fmt.Errorf("%w: %s", ErrValidation, fmt.Sprintf(format, args...))
+}

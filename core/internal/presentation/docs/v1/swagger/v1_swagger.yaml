@@ -1,0 +1,231 @@
+basePath: /api/v1
+definitions:
+  Error:
+    properties:
+      error:
+        $ref: '#/definitions/ErrorDetail'
+    type: object
+  ErrorDetail:
+    properties:
+      code:
+        description: 'One of: bad_request, validation_error, unauthorized, not_found,
+          conflict, internal_error.'
+        example: validation_error
+        type: string
+      message:
+        example: 'validation error: name must be provided'
+        type: string
+    type: object
+  LoginRequest:
+    properties:
+      email:
+        example: jorge@example.com
+        type: string
+      password:
+        example: s3cret-pass
+        type: string
+    required:
+    - email
+    - password
+    type: object
+  LoginResponse:
+    properties:
+      token:
+        example: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
+        type: string
+      user:
+        $ref: '#/definitions/User'
+    type: object
+  RegisterRequest:
+    properties:
+      email:
+        example: jorge@example.com
+        type: string
+      name:
+        example: Jorge
+        type: string
+      password:
+        example: s3cret-pass
+        maxLength: 256
+        minLength: 8
+        type: string
+    required:
+    - email
+    - name
+    - password
+    type: object
+  RegisterResponse:
+    properties:
+      token:
+        example: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
+        type: string
+      user:
+        $ref: '#/definitions/User'
+    type: object
+  UpdateMeRequest:
+    properties:
+      name:
+        example: Jorge Loch
+        type: string
+    type: object
+  User:
+    properties:
+      email:
+        example: jorge@example.com
+        type: string
+      id:
+        example: 0193a5c2-7d4e-7b1a-9f3c-2b8e4d6a1c00
+        type: string
+      name:
+        example: Jorge
+        type: string
+    type: object
+info:
+  contact: {}
+  description: |-
+    Personal finance API: bank accounts and cards, expenses with installments, recurring incomes and expenses, monthly projections, tags and credit-card invoice imports.
+    Amounts are decimal strings with a dot ("1234.56") and months are "YYYY-MM". Errors always have the shape {"error": {"code", "message"}}.
+  title: Expenses Tracker API
+  version: "1.0"
+paths:
+  /auth/login:
+    post:
+      consumes:
+      - application/json
+      description: Returns an access token. A wrong password and an unknown email
+        give the same 401.
+      parameters:
+      - description: Credentials
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/LoginRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/LoginResponse'
+        "400":
+          description: Malformed JSON
+          schema:
+            $ref: '#/definitions/Error'
+        "401":
+          description: Invalid email or password
+          schema:
+            $ref: '#/definitions/Error'
+      summary: Log in
+      tags:
+      - auth
+  /auth/register:
+    post:
+      consumes:
+      - application/json
+      description: Creates an account and returns an access token.
+      parameters:
+      - description: New account
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/RegisterRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/RegisterResponse'
+        "400":
+          description: Malformed JSON
+          schema:
+            $ref: '#/definitions/Error'
+        "409":
+          description: Email already registered
+          schema:
+            $ref: '#/definitions/Error'
+        "422":
+          description: Invalid name, email or password
+          schema:
+            $ref: '#/definitions/Error'
+      summary: Register
+      tags:
+      - auth
+  /me:
+    delete:
+      description: 'LGPD right to erasure: anonymizes the name, email and password
+        and soft-deletes the account. Financial records are kept for the legal retention
+        period. The email can be registered again.'
+      responses:
+        "204":
+          description: No Content
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/Error'
+      security:
+      - BearerAuth: []
+      summary: Delete my account
+      tags:
+      - me
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/User'
+        "401":
+          description: Missing or invalid token, or the account was deleted
+          schema:
+            $ref: '#/definitions/Error'
+      security:
+      - BearerAuth: []
+      summary: Get my account
+      tags:
+      - me
+    patch:
+      consumes:
+      - application/json
+      description: Changes the name. Omitted fields are kept.
+      parameters:
+      - description: Fields to change
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/UpdateMeRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/User'
+        "400":
+          description: Malformed JSON
+          schema:
+            $ref: '#/definitions/Error'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/Error'
+        "422":
+          description: Invalid value
+          schema:
+            $ref: '#/definitions/Error'
+      security:
+      - BearerAuth: []
+      summary: Update my account
+      tags:
+      - me
+securityDefinitions:
+  BearerAuth:
+    description: Access token from /auth/login, sent as "Bearer <token>".
+    in: header
+    name: Authorization
+    type: apiKey
+swagger: "2.0"

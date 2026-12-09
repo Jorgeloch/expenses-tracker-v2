@@ -33,6 +33,8 @@ type Deps struct {
 	GetMe        user.GetMe
 	UpdateMe     user.UpdateMe
 	DeleteMe     user.DeleteMe
+	// CheckActiveUser makes a deleted account's token useless on every authenticated route.
+	CheckActiveUser user.CheckActiveUser
 
 	ListBanks bank.ListBanks
 
@@ -105,7 +107,7 @@ type Deps struct {
 }
 
 // Mount registers every v1 route under BasePath. Every route except register and login
-// needs a bearer token.
+// needs a bearer token of an account that still exists.
 func Mount(r gin.IRouter, deps Deps) {
 	v1 := r.Group(BasePath)
 
@@ -113,7 +115,7 @@ func Mount(r gin.IRouter, deps Deps) {
 	v1.POST("/auth/register", users.Register)
 	v1.POST("/auth/login", users.Login)
 
-	authed := v1.Group("", shared.RequireAuth(deps.Tokens))
+	authed := v1.Group("", shared.RequireAuth(deps.Tokens), shared.RequireActiveUser(deps.CheckActiveUser))
 	authed.GET("/me", users.GetMe)
 	authed.PATCH("/me", users.UpdateMe)
 	authed.DELETE("/me", users.DeleteMe)

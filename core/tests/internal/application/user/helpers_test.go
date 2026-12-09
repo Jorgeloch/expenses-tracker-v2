@@ -35,7 +35,7 @@ func newFixture() fixture {
 		login:    user.LoginUser{Users: users, Hasher: hasher, Tokens: fakeTokens{}, DummyHash: "x"},
 		getMe:    user.GetMe{Users: users},
 		updateMe: user.UpdateMe{Users: users, Tx: tx},
-		deleteMe: user.DeleteMe{Users: users, Tx: tx},
+		deleteMe: user.DeleteMe{Users: users, AccountData: &testsupport.InMemoryAccountData{}, Tx: tx},
 	}
 }
 

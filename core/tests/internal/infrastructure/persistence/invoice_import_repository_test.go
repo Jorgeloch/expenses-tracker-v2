@@ -191,3 +191,51 @@ func TestExpenseRepositoryListByBillsAndSourceImport(t *testing.T) {
 		t.Error("source_import_id not stored")
 	}
 }
+
+func TestInvoiceImportUpdateIsAtomic(t *testing.T) {
+	db := openTestDB(t)
+	repo := persistence.InvoiceImportRepository{DB: db}
+	ctx, me := ownerContext(t, db, "me@example.com")
+	a := storedAccount(t, db, ctx, me)
+
+	processing := func() entity.InvoiceImport {
+		imp, _ := entity.NewInvoiceImport(a, "x.pdf", nil, time.Now())
+		_ = repo.Create(ctx, imp)
+		_ = imp.StartExtracting()
+		_ = repo.Update(ctx, imp)
+		_ = imp.StartProcessing()
+		_ = repo.Update(ctx, imp)
+		return imp
+	}
+	row := func(position int) entity.InvoiceRow {
+		return entity.InvoiceRow{Position: position, Match: vo.Missing, Line: vo.InvoiceLine{
+			Bank: "nubank", Date: day(2026, 10, 5), Amount: vo.NewMoney(1990), Description: "Uber", Kind: vo.Purchase}}
+	}
+	november := vo.YearMonth{Year: 2026, Month: time.November}
+
+	// Rows that can't be stored (the same position twice) leave the status untouched.
+	imp := processing()
+	_ = imp.Conclude(november, []entity.InvoiceRow{row(0), row(0)})
+	if err := repo.Update(ctx, imp); err == nil {
+		t.Fatal("Update with clashing rows succeeded")
+	}
+	got, err := repo.FindByID(ctx, me.ID, imp.ID)
+	if err != nil || got.Status != vo.ImportProcessing || len(got.Rows) != 0 {
+		t.Errorf("after the failed update: %s with %d rows (%v), want PROCESSING with none", got.Status, len(got.Rows), err)
+	}
+
+	// An import erased in the meantime can't get rows written back.
+	erased := processing()
+	if err := db.Exec("UPDATE invoice_imports SET deleted_at = now() WHERE id = ?", erased.ID.Value).Error; err != nil {
+		t.Fatal(err)
+	}
+	_ = erased.Conclude(november, []entity.InvoiceRow{row(0)})
+	if err := repo.Update(ctx, erased); !errors.Is(err, domainerr.ErrConflict) {
+		t.Errorf("Update of a deleted import = %v, want conflict", err)
+	}
+	var rows int64
+	db.Raw("SELECT count(*) FROM invoice_import_rows WHERE import_id = ?", erased.ID.Value).Scan(&rows)
+	if rows != 0 {
+		t.Errorf("%d rows were written for a deleted import", rows)
+	}
+}

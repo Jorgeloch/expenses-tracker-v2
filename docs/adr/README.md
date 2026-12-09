@@ -14,7 +14,7 @@ ADR that supersedes the old one — ADRs are never rewritten (see
 | [0002](0002-monorepo-with-independent-parts.md) | Monorepo with independent parts | Accepted |
 | [0003](0003-core-clean-architecture-layering.md) | Core layered with DDD and clean architecture | Accepted |
 | [0004](0004-postgres-gorm-goose-migrations.md) | PostgreSQL with GORM as a mapper and goose SQL migrations | Accepted |
-| [0005](0005-audit-columns-and-soft-delete.md) | Audit columns and soft delete on every table | Accepted |
+| [0005](0005-audit-columns-and-soft-delete.md) | Audit columns and soft delete on every table | Accepted (LGPD part amended by 0024) |
 | [0006](0006-jwt-argon2id-auth-and-user-scoping.md) | JWT + Argon2id auth, user-scoped data, 404 for others' data | Accepted |
 | [0007](0007-money-as-int64-cents.md) | Money as signed int64 cents | Accepted |
 | [0008](0008-recurrence-rules-not-occurrences.md) | Store recurrence rules, never occurrences | Accepted |
@@ -33,6 +33,8 @@ ADR that supersedes the old one — ADRs are never rewritten (see
 | [0021](0021-rule-deletion-and-dismissals.md) | Deleted rules leave MANUAL tags; every tag removed by hand is dismissed | Accepted |
 | [0022](0022-receivables-computed-on-read.md) | Receivables and tag totals computed on read, over a shared history loader | Accepted |
 | [0023](0023-person-share-allocation.md) | Person shares allocated per installment and occurrence; repayments split equally | Accepted |
+| [0024](0024-account-erasure-scrub-soft-delete-and-purge.md) | Account erasure: scrub and soft-delete everything the user owns; purge later | Accepted |
+| [0025](0025-reject-tokens-of-deleted-accounts.md) | Reject the tokens of deleted accounts on every authenticated route | Accepted |
 
 ## Template
 

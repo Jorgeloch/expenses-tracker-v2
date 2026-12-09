@@ -2325,7 +2325,7 @@ const docTemplatev1 = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "LGPD right to erasure: anonymizes the name, email and password and soft-deletes the account. Financial records are kept for the legal retention period. The email can be registered again.",
+                "description": "LGPD right to erasure: erases the account. The name, email and password are anonymized, every record (bank accounts, cards, expenses, incomes, recurring expenses, tags, rules, imports) is soft-deleted with its text scrubbed, and the token stops working on every route. Nothing can be recovered. The email can be registered again.",
                 "tags": [
                     "me"
                 ],

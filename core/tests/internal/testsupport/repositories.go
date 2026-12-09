@@ -21,13 +21,14 @@ type Repositories struct {
 	Tags              *InMemoryTags
 	TagRules          *InMemoryTagRules
 	TagAssignments    *InMemoryTagAssignments
+	AccountData       *InMemoryAccountData
 	Tx                NoTx
 }
 
 // NewRepositories returns empty fakes.
 func NewRepositories() *Repositories {
 	assignments := &InMemoryTagAssignments{}
-	return &Repositories{
+	r := &Repositories{
 		Users:             NewInMemoryUsers(),
 		BankAccounts:      &InMemoryBankAccounts{},
 		Cards:             &InMemoryCards{},
@@ -40,6 +41,8 @@ func NewRepositories() *Repositories {
 		TagRules:          &InMemoryTagRules{},
 		TagAssignments:    assignments,
 	}
+	r.AccountData = &InMemoryAccountData{Repos: r, Users: r.Users}
+	return r
 }
 
 // V1 returns the fakes as the v1 dependency set.
@@ -57,6 +60,7 @@ func (r *Repositories) V1() v1.Repositories {
 		Tags:              r.Tags,
 		TagRules:          r.TagRules,
 		TagAssignments:    r.TagAssignments,
+		AccountData:       r.AccountData,
 		Tx:                r.Tx,
 	}
 }

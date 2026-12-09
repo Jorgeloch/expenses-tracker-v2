@@ -35,6 +35,7 @@ type Repositories struct {
 	Tags              repository.ITagRepository
 	TagRules          repository.ITagRuleRepository
 	TagAssignments    repository.ITagAssignmentRepository
+	AccountData       repository.IAccountDataRepository
 	Tx                application.TxManager
 }
 
@@ -75,11 +76,12 @@ func BuildDeps(r Repositories, s Services) Deps {
 		RecurringExpenses: r.RecurringExpenses, Overrides: r.Overrides,
 	}
 	return Deps{
-		RegisterUser: user.RegisterUser{Users: r.Users, Hasher: s.Hasher, Tokens: s.Tokens, Tx: r.Tx},
-		LoginUser:    user.LoginUser{Users: r.Users, Hasher: s.Hasher, Tokens: s.Tokens, DummyHash: s.DummyHash},
-		GetMe:        user.GetMe{Users: r.Users},
-		UpdateMe:     user.UpdateMe{Users: r.Users, Tx: r.Tx},
-		DeleteMe:     user.DeleteMe{Users: r.Users, Tx: r.Tx},
+		RegisterUser:    user.RegisterUser{Users: r.Users, Hasher: s.Hasher, Tokens: s.Tokens, Tx: r.Tx},
+		LoginUser:       user.LoginUser{Users: r.Users, Hasher: s.Hasher, Tokens: s.Tokens, DummyHash: s.DummyHash},
+		GetMe:           user.GetMe{Users: r.Users},
+		UpdateMe:        user.UpdateMe{Users: r.Users, Tx: r.Tx},
+		DeleteMe:        user.DeleteMe{Users: r.Users, AccountData: r.AccountData, Tx: r.Tx},
+		CheckActiveUser: user.CheckActiveUser{Users: r.Users},
 
 		ListBanks: bank.ListBanks{Banks: r.Banks},
 

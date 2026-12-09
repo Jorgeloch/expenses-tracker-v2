@@ -44,6 +44,11 @@ func (uc ProcessInvoiceImport) Execute(ctx context.Context, userID, importID val
 	// Saving the outcome must work even after ctx is canceled by a shutdown.
 	store := actor.WithUser(context.WithoutCancel(ctx), userID)
 	imp, err := uc.Imports.FindByID(store, userID, importID)
+	if errors.Is(err, domainerr.ErrNotFound) {
+		// The account was erased while the job waited: nothing to process.
+		slog.InfoContext(store, "queued invoice import no longer exists", "import", importID.String())
+		return
+	}
 	if err != nil {
 		slog.ErrorContext(store, "loading a queued invoice import", "import", importID.String(), "error", err)
 		return

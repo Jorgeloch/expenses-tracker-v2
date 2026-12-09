@@ -10,15 +10,17 @@ import (
 
 // DeleteMe closes the authenticated user's account (LGPD right to erasure).
 //
-// In one transaction it anonymizes the personal data and soft-deletes the user. Later
-// phases extend this to soft-delete the user's bank accounts, expenses, incomes and tags,
-// which are kept for the legal retention period.
+// In one transaction it erases everything the user owns (every row soft-deleted and its
+// free text scrubbed), anonymizes the personal data and soft-deletes the user. The token
+// stops working at once (CheckActiveUser). Nothing can be recovered; the soft-deleted
+// numbers are removed for good by the operator's purge (ADR 0024).
 type DeleteMe struct {
-	Users repository.IUserRepository
-	Tx    application.TxManager
+	Users       repository.IUserRepository
+	AccountData repository.IAccountDataRepository
+	Tx          application.TxManager
 }
 
-// Execute anonymizes and soft-deletes the user.
+// Execute erases the account's data, then anonymizes and soft-deletes the user.
 func (uc DeleteMe) Execute(ctx context.Context) error {
 	id, err := actor.Require(ctx)
 	if err != nil {
@@ -27,6 +29,9 @@ func (uc DeleteMe) Execute(ctx context.Context) error {
 	return uc.Tx.WithinTx(ctx, func(ctx context.Context) error {
 		user, err := findActiveUser(ctx, uc.Users, id)
 		if err != nil {
+			return err
+		}
+		if err := uc.AccountData.Erase(ctx, id); err != nil {
 			return err
 		}
 		user.Anonymize()

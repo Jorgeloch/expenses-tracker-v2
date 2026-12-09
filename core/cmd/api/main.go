@@ -153,6 +153,7 @@ func buildRouter(db *gorm.DB, cfg config.Config, imports v1.ImportServices) (htt
 		Tags:              persistence.TagRepository{DB: db},
 		TagRules:          persistence.TagRuleRepository{DB: db},
 		TagAssignments:    persistence.TagAssignmentRepository{DB: db},
+		AccountData:       persistence.AccountDataRepository{DB: db},
 		Tx:                persistence.TxManager{DB: db},
 	}, v1.Services{
 		Hasher:    hasher,

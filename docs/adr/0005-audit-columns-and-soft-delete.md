@@ -1,6 +1,6 @@
 # 0005. Audit columns and soft delete on every table
 
-- **Status:** Accepted
+- **Status:** Accepted (LGPD part amended by [0024](0024-account-erasure-scrub-soft-delete-and-purge.md))
 - **Date:** 2026-12-08
 
 ## Context

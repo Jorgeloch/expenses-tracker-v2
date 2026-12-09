@@ -155,10 +155,12 @@ const invoiceImportResource = "invoice import"
 // Create implements repository.IInvoiceImportRepository.
 func (r InvoiceImportRepository) Create(ctx context.Context, imp entity.InvoiceImport) error {
 	m := newInvoiceImportModel(imp)
-	if err := conn(ctx, r.DB).Omit(clause.Associations).Create(&m).Error; err != nil {
-		return mapError(err, invoiceImportResource, "invoice import already exists")
-	}
-	return r.insertRows(ctx, imp)
+	return conn(ctx, r.DB).Transaction(func(tx *gorm.DB) error {
+		if err := tx.Omit(clause.Associations).Create(&m).Error; err != nil {
+			return mapError(err, invoiceImportResource, "invoice import already exists")
+		}
+		return insertRows(tx, imp)
+	})
 }
 
 // FindByID implements repository.IInvoiceImportRepository.
@@ -187,19 +189,24 @@ func (r InvoiceImportRepository) ListByUser(ctx context.Context, userID valueobj
 
 // Update implements repository.IInvoiceImportRepository. The row only changes when its
 // stored status can move to the new one, so two concurrent changes (e.g. two
-// confirmations) can't both succeed: the second one gets ErrConflict.
+// confirmations) can't both succeed: the second one gets ErrConflict. The status and the
+// rows are saved in one transaction (joining the caller's), so a failed insert leaves the
+// status as it was, and an import erased in the meantime (soft-deleted, so it matches no
+// row) never gets rows written back.
 func (r InvoiceImportRepository) Update(ctx context.Context, imp entity.InvoiceImport) error {
 	m := newInvoiceImportModel(imp)
-	res := conn(ctx, r.DB).Model(&invoiceImportModel{}).
-		Where("id = ? AND user_id = ? AND status IN ?", imp.ID.Value, imp.UserID.Value, statusNames(imp.Status.Predecessors())).
-		Updates(map[string]any{"status": m.Status, "competence": m.Competence, "error": m.Error})
-	if res.Error != nil {
-		return mapError(res.Error, invoiceImportResource, "")
-	}
-	if res.RowsAffected == 0 {
-		return fmt.Errorf("%w: the invoice import changed in the meantime", domainerr.ErrConflict)
-	}
-	return r.insertRows(ctx, imp)
+	return conn(ctx, r.DB).Transaction(func(tx *gorm.DB) error {
+		res := tx.Model(&invoiceImportModel{}).
+			Where("id = ? AND user_id = ? AND status IN ?", imp.ID.Value, imp.UserID.Value, statusNames(imp.Status.Predecessors())).
+			Updates(map[string]any{"status": m.Status, "competence": m.Competence, "error": m.Error})
+		if res.Error != nil {
+			return mapError(res.Error, invoiceImportResource, "")
+		}
+		if res.RowsAffected == 0 {
+			return fmt.Errorf("%w: the invoice import changed in the meantime", domainerr.ErrConflict)
+		}
+		return insertRows(tx, imp)
+	})
 }
 
 // FailInterrupted implements repository.IInvoiceImportRepository.
@@ -210,12 +217,12 @@ func (r InvoiceImportRepository) FailInterrupted(ctx context.Context, reason str
 	return res.RowsAffected, res.Error
 }
 
-// insertRows stores the preview rows the first time the import has them.
-func (r InvoiceImportRepository) insertRows(ctx context.Context, imp entity.InvoiceImport) error {
+// insertRows stores the preview rows the first time the import has them, in the
+// transaction db.
+func insertRows(db *gorm.DB, imp entity.InvoiceImport) error {
 	if len(imp.Rows) == 0 {
 		return nil
 	}
-	db := conn(ctx, r.DB)
 	var stored int64
 	if err := db.Model(&invoiceImportRowModel{}).Where("import_id = ?", imp.ID.Value).Count(&stored).Error; err != nil {
 		return err

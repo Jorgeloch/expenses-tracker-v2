@@ -29,6 +29,17 @@ func (t *Table[T]) insert(ctx context.Context, v T) {
 	t.Rows = append(t.Rows, &Row[T]{Value: v, CreatedBy: by})
 }
 
+// all returns every value, deleted ones included, read under the table's lock.
+func (t *Table[T]) all() []T {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	out := make([]T, len(t.Rows))
+	for i, r := range t.Rows {
+		out[i] = r.Value
+	}
+	return out
+}
+
 // live returns the live values matching keep, in insertion order.
 func (t *Table[T]) live(keep func(T) bool) []T {
 	t.mu.Lock()

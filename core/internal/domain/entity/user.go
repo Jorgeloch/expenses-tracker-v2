@@ -49,8 +49,8 @@ func (u *User) Rename(name string) error {
 }
 
 // Anonymize removes the personal data, as required by the LGPD right to erasure.
-// The financial records stay linked to the (soft-deleted) user ID for the legal retention
-// period, but can no longer be tied back to a person.
+// The rest of the account's data is erased separately (repository.IAccountDataRepository);
+// what is left of it carries only the user's ID, until the operator's purge removes it.
 func (u *User) Anonymize() {
 	u.Name = ""
 	u.Email = fmt.Sprintf("deleted-%s@anon.invalid", u.ID)

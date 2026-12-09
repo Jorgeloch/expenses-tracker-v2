@@ -67,7 +67,15 @@ func setActorColumns(fields ...string) func(*gorm.DB) {
 // already deleted are left alone (GORM adds `deleted_at IS NULL`). It returns how many rows
 // were deleted; callers turn 0 into domainerr.ErrNotFound when they expected one.
 func SoftDelete(ctx context.Context, db *gorm.DB, model any, query any, args ...any) (int64, error) {
+	return softDeleteSetting(ctx, db, model, nil, query, args...)
+}
+
+// softDeleteSetting is SoftDelete that also sets extra columns in the same UPDATE.
+func softDeleteSetting(ctx context.Context, db *gorm.DB, model any, extra map[string]any, query any, args ...any) (int64, error) {
 	columns := map[string]any{"deleted_at": time.Now().UTC()}
+	for k, v := range extra {
+		columns[k] = v
+	}
 	if id, ok := actor.From(ctx); ok {
 		columns["deleted_by"] = id.Value
 	}

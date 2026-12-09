@@ -13,13 +13,9 @@ import (
 // Any other row is a single installment on this bill.
 func ExpenseFromInvoiceRow(account entity.BankAccount, card *entity.Card, row entity.InvoiceRow, competence valueobject.YearMonth, importID valueobject.ID) (entity.Expense, []entity.Installment, error) {
 	l := row.Line
-	description := l.Description
-	if r := []rune(description); len(r) > entity.MaxDescriptionLength {
-		description = string(r[:entity.MaxDescriptionLength])
-	}
 	details := entity.ExpenseDetails{
-		Description: description,
-		Amount:      l.Amount,
+		Description: InvoiceRowDescription(l),
+		Amount:      InvoiceRowAmount(l),
 		Kind:        l.Kind,
 		Source:      valueobject.SourceInvoice,
 		Date:        l.Date,
@@ -27,7 +23,6 @@ func ExpenseFromInvoiceRow(account entity.BankAccount, card *entity.Card, row en
 	count, first := 1, competence
 	if l.InInstallments() {
 		count = l.Installment.Total
-		details.Amount = l.Amount.MulInt(int64(count))
 		first = competence.AddMonths(-(l.Installment.Number - 1))
 	}
 
@@ -41,4 +36,23 @@ func ExpenseFromInvoiceRow(account entity.BankAccount, card *entity.Card, row en
 		return entity.Expense{}, nil, err
 	}
 	return e, installments, nil
+}
+
+// InvoiceRowAmount is the total of the expense an invoice row becomes: the row's amount, or
+// for a k/N row the whole purchase (N times the installment). The invoice import preview
+// and the confirmation use it, so suggestions are computed for the same expense.
+func InvoiceRowAmount(l valueobject.InvoiceLine) valueobject.Money {
+	if l.InInstallments() {
+		return l.Amount.MulInt(int64(l.Installment.Total))
+	}
+	return l.Amount
+}
+
+// InvoiceRowDescription is the description of the expense an invoice row becomes: the
+// row's description, cut to the length expenses allow.
+func InvoiceRowDescription(l valueobject.InvoiceLine) string {
+	if r := []rune(l.Description); len(r) > entity.MaxDescriptionLength {
+		return string(r[:entity.MaxDescriptionLength])
+	}
+	return l.Description
 }

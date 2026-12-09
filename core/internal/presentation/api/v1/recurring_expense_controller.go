@@ -1,6 +1,7 @@
 package v1
 
 import (
+	appdto "github.com/jorgeloch/expreses_tracker/core/internal/application/dto"
 	"net/http"
 
 	"github.com/gin-gonic/gin"
@@ -12,6 +13,7 @@ import (
 
 // RecurringExpenseController implements docs.RecurringExpenseController.
 type RecurringExpenseController struct {
+	setTags         recurringexpense.SetRecurringExpenseTags
 	create          recurringexpense.CreateRecurringExpense
 	list            recurringexpense.ListRecurringExpenses
 	get             recurringexpense.GetRecurringExpense
@@ -27,7 +29,7 @@ var _ docs.RecurringExpenseController = RecurringExpenseController{}
 
 // NewRecurringExpenseController builds the controller from the v1 dependencies.
 func NewRecurringExpenseController(deps Deps) RecurringExpenseController {
-	return RecurringExpenseController{
+	return RecurringExpenseController{setTags: deps.SetRecurringExpenseTags,
 		create:          deps.CreateRecurringExpense,
 		list:            deps.ListRecurringExpenses,
 		get:             deps.GetRecurringExpense,
@@ -117,4 +119,15 @@ func (ctl RecurringExpenseController) SetOccurrence(c *gin.Context) {
 // ClearOccurrence handles DELETE /recurring-expenses/:id/occurrences/:date.
 func (ctl RecurringExpenseController) ClearOccurrence(c *gin.Context) {
 	shared.RespondNoContent(c, ctl.clearOccurrence.Execute(c.Request.Context(), c.Param("id"), c.Param("date")))
+}
+
+// SetTags handles PUT /recurring-expenses/:id/tags.
+func (ctl RecurringExpenseController) SetTags(c *gin.Context) {
+	var req appdto.SetItemTagsRequestDTO
+	if !shared.BindJSON(c, &req) {
+		return
+	}
+	req.ID = c.Param("id")
+	out, err := ctl.setTags.Execute(c.Request.Context(), req)
+	shared.Respond(c, http.StatusOK, out, err)
 }

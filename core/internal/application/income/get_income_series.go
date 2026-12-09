@@ -6,13 +6,16 @@ import (
 	"github.com/jorgeloch/expreses_tracker/core/internal/application"
 	appdto "github.com/jorgeloch/expreses_tracker/core/internal/application/dto"
 	"github.com/jorgeloch/expreses_tracker/core/internal/application/income/dto"
+	"github.com/jorgeloch/expreses_tracker/core/internal/application/tagging"
 	"github.com/jorgeloch/expreses_tracker/core/internal/domain/repository"
+	"github.com/jorgeloch/expreses_tracker/core/internal/domain/valueobject"
 )
 
 // GetIncomeSeries returns every segment of the series an income belongs to, oldest first:
 // the history of a recurring income's changes.
 type GetIncomeSeries struct {
 	Incomes repository.IIncomeRepository
+	Tagger  tagging.Tagger
 }
 
 // Execute takes the ID of any segment of the series.
@@ -30,5 +33,9 @@ func (uc GetIncomeSeries) Execute(ctx context.Context, in dto.GetIncomeSeriesReq
 	if err != nil {
 		return none, err
 	}
-	return application.SlicePage(toIncomeDTOs(series), page), nil
+	tags, err := uc.Tagger.Load(ctx, userID, valueobject.TaggedIncome, []valueobject.ID{income.SeriesID})
+	if err != nil {
+		return none, err
+	}
+	return application.SlicePage(toIncomeDTOs(series, tags), page), nil
 }

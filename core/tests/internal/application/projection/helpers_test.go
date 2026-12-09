@@ -63,14 +63,15 @@ func (f fixture) seed(t *testing.T, ctx context.Context) string {
 		accountdto.CreateBankAccountRequestDTO{BankCode: "nubank", Nickname: "PJ", ClosingDay: 8, DueDay: 15})
 	must(err)
 
-	incomes := income.CreateIncome{Incomes: f.repos.Incomes}
+	tagger := ts.NewTagger(f.repos)
+	incomes := income.CreateIncome{Incomes: f.repos.Incomes, Tagger: tagger, Tx: f.repos.Tx}
 	_, err = incomes.Execute(ctx, incomedto.CreateIncomeRequestDTO{
 		Description: "Salary", Amount: "5000.00", Recurring: true,
 		Recurrence: &appdto.RecurrenceDTO{Frequency: "MONTHLY", Interval: 1, Start: "2026-06-05"},
 	})
 	must(err)
 
-	recurring := recurringexpense.CreateRecurringExpense{Accounts: f.repos.BankAccounts, Cards: f.repos.Cards, RecurringExpenses: f.repos.RecurringExpenses}
+	recurring := recurringexpense.CreateRecurringExpense{Accounts: f.repos.BankAccounts, Cards: f.repos.Cards, RecurringExpenses: f.repos.RecurringExpenses, Tagger: tagger, Tx: f.repos.Tx}
 	_, err = recurring.Execute(ctx, recurringdto.CreateRecurringExpenseRequestDTO{
 		Description: "Rent", Amount: "1500.00",
 		Recurrence: appdto.RecurrenceDTO{Frequency: "MONTHLY", Interval: 1, Start: "2026-10-10"},
@@ -82,7 +83,7 @@ func (f fixture) seed(t *testing.T, ctx context.Context) string {
 	})
 	must(err)
 
-	expenses := expense.CreateExpense{Accounts: f.repos.BankAccounts, Cards: f.repos.Cards, Expenses: f.repos.Expenses, Tx: f.repos.Tx}
+	expenses := expense.CreateExpense{Accounts: f.repos.BankAccounts, Cards: f.repos.Cards, Expenses: f.repos.Expenses, Tagger: tagger, Tx: f.repos.Tx}
 	_, err = expenses.Execute(ctx, expensedto.CreateExpenseRequestDTO{Description: "Market", Amount: "100.00", Method: "CASH", Date: "2026-12-03"})
 	must(err)
 	_, err = expenses.Execute(ctx, expensedto.CreateExpenseRequestDTO{

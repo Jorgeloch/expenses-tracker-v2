@@ -152,11 +152,11 @@ func TestInvoiceImportFlow(t *testing.T) {
 	}
 
 	// Confirm two rows; the second confirmation conflicts.
-	confirmed := ts.MustCall(t, handler, http.StatusOK, http.MethodPost, "/api/v1/imports/"+id+"/confirm", token, `{"rows":[1,2]}`)
+	confirmed := ts.MustCall(t, handler, http.StatusOK, http.MethodPost, "/api/v1/imports/"+id+"/confirm", token, `{"rows":[{"position":1},{"position":2}]}`)
 	if confirmed["status"] != "CONFIRMED" {
 		t.Errorf("confirmed = %v", confirmed)
 	}
-	if status, body := ts.Call(t, handler, http.MethodPost, "/api/v1/imports/"+id+"/confirm", token, `{"rows":[0]}`); status != http.StatusConflict {
+	if status, body := ts.Call(t, handler, http.MethodPost, "/api/v1/imports/"+id+"/confirm", token, `{"rows":[{"position":0}]}`); status != http.StatusConflict {
 		t.Errorf("second confirm = %d %v", status, body)
 	}
 
@@ -208,6 +208,111 @@ func TestInvoiceUploadErrors(t *testing.T) {
 		}
 		if status, _ := ts.Call(t, srv, http.MethodGet, path, "", ""); status != http.StatusUnauthorized {
 			t.Errorf("GET %s without a token = %d, want 401", path, status)
+		}
+	}
+}
+
+func TestConfirmRejectsTheOldRowsShape(t *testing.T) {
+	srv := ts.NewServer(t, ts.ServerOptions{})
+	token := ts.RegisterAndLogin(t, srv)
+	if status, _ := ts.Call(t, srv, http.MethodPost, "/api/v1/imports/0193a5c2-7d4e-7b1a-9f3c-2b8e4d6a1c20/confirm", token, `{"rows":[1,2]}`); status != http.StatusBadRequest {
+		t.Errorf("rows as plain numbers = %d, want 400", status)
+	}
+}
+
+// processedImport registers a user with an account (card 9420), uploads an invoice and runs
+// the worker. It returns the handler, the token and the execution ID.
+func processedImport(t *testing.T) (http.Handler, string, string) {
+	t.Helper()
+	kit := ts.NewImportKit(t)
+	kit.Parser.Lines = invoiceLines(t)
+	handler := ts.NewServer(t, ts.ServerOptions{Imports: kit})
+	token := ts.RegisterAndLogin(t, handler)
+	a := ts.MustCall(t, handler, http.StatusCreated, http.MethodPost, "/api/v1/bank-accounts", token, `{"bankCode":"nubank","closingDay":1,"dueDay":9}`)
+	accountID := a["id"].(string)
+	ts.MustCall(t, handler, http.StatusCreated, http.MethodPost, "/api/v1/bank-accounts/"+accountID+"/cards", token, `{"lastDigits":"9420"}`)
+	rec := upload(t, handler, token, accountID, ts.FakePDF, nil)
+	var receipt struct {
+		Data map[string]string `json:"data"`
+	}
+	_ = json.Unmarshal(rec.Body.Bytes(), &receipt)
+	kit.Queue.RunAll(context.Background())
+	return handler, token, receipt.Data["executionId"]
+}
+
+func TestConfirmWithNoRowsIsRefusedOverHTTP(t *testing.T) {
+	handler, token, id := processedImport(t)
+	status, body := ts.Call(t, handler, http.MethodPost, "/api/v1/imports/"+id+"/confirm", token, `{"rows":[]}`)
+	if status != http.StatusUnprocessableEntity || ts.ErrorCode(body) == "" {
+		t.Errorf("confirm [] = %d %v, want 422", status, body)
+	}
+	if got := ts.MustCall(t, handler, http.StatusOK, http.MethodGet, "/api/v1/imports/"+id, token, ""); got["status"] != "CONCLUDED" {
+		t.Errorf("status = %v, want CONCLUDED", got["status"])
+	}
+}
+
+func TestInvoiceImportSuggestsAndConfirmsTags(t *testing.T) {
+	handler, token, id := processedImport(t)
+	shopping := ts.MustCall(t, handler, http.StatusCreated, http.MethodPost, "/api/v1/tags", token, `{"name":"Shopping"}`)["id"].(string)
+	lu := ts.MustCall(t, handler, http.StatusCreated, http.MethodPost, "/api/v1/tags", token, `{"name":"Luiza","isPerson":true}`)["id"].(string)
+	ts.MustCall(t, handler, http.StatusCreated, http.MethodPost, "/api/v1/tag-rules", token,
+		`{"name":"market","appliesTo":"EXPENSE","conditions":{"description":{"op":"CONTAINS","value":"market"}},"actions":[{"tagId":"`+shopping+`"}]}`)
+
+	path := "/api/v1/imports/" + id
+	preview := ts.MustCall(t, handler, http.StatusOK, http.MethodGet, path, token, "")
+	suggested := 0
+	for _, r := range preview["rows"].([]any) {
+		row := r.(map[string]any)
+		tags, has := row["suggestedTags"].([]any)
+		if row["description"] == "Market" {
+			if !has || len(tags) != 1 || tags[0].(map[string]any)["name"] != "Shopping" {
+				t.Errorf("market suggestions = %v", row["suggestedTags"])
+			}
+			suggested++
+		} else if has && len(tags) > 0 {
+			t.Errorf("%v must have no suggestions: %v", row["description"], tags)
+		}
+	}
+	if suggested != 1 {
+		t.Fatalf("market row not found in %v", preview["rows"])
+	}
+
+	// Bad tags are refused and the import stays CONCLUDED.
+	bad := `{"rows":[{"position":0},{"position":1,"tags":[{"tagId":"` + shopping + `","share":{"percent":"50"}}]}]}`
+	if status, body := ts.Call(t, handler, http.MethodPost, path+"/confirm", token, bad); status != http.StatusUnprocessableEntity {
+		t.Errorf("a share on a normal tag = %d %v, want 422", status, body)
+	}
+	if got := ts.MustCall(t, handler, http.StatusOK, http.MethodGet, path, token, ""); got["status"] != "CONCLUDED" {
+		t.Errorf("status after a refused confirm = %v", got["status"])
+	}
+	if _, list := ts.CallList(t, handler, http.MethodGet, "/api/v1/expenses", token, ""); len(list) != 0 {
+		t.Errorf("a refused confirm added %d expenses", len(list))
+	}
+
+	// Market (0) by the rules; Notebook (1) with exactly the given tags.
+	ok := `{"rows":[{"position":0},{"position":1,"tags":[{"tagId":"` + lu + `","share":{"percent":"20"}}]}]}`
+	ts.MustCall(t, handler, http.StatusOK, http.MethodPost, path+"/confirm", token, ok)
+	_, expenses := ts.CallList(t, handler, http.MethodGet, "/api/v1/expenses", token, "")
+	if len(expenses) != 2 {
+		t.Fatalf("expenses = %v", expenses)
+	}
+	for _, e := range expenses {
+		tags := e["tags"].([]any)
+		if len(tags) != 1 {
+			t.Fatalf("%v tags = %v", e["description"], tags)
+		}
+		tag := tags[0].(map[string]any)
+		switch e["description"] {
+		case "Market":
+			if tag["source"] != "RULE" || tag["name"] != "Shopping" {
+				t.Errorf("market tag = %v", tag)
+			}
+		case "Notebook":
+			if tag["source"] != "MANUAL" || tag["name"] != "Luiza" || tag["share"].(map[string]any)["percent"] != "20.00" {
+				t.Errorf("notebook tag = %v", tag)
+			}
+		default:
+			t.Errorf("unexpected expense %v", e["description"])
 		}
 	}
 }

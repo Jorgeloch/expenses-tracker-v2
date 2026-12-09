@@ -1,5 +1,28 @@
 basePath: /api/v1
 definitions:
+  ApplyTagRulesRequest:
+    properties:
+      from:
+        example: "2026-01-01"
+        format: date
+        type: string
+      to:
+        example: "2026-12-31"
+        format: date
+        type: string
+    type: object
+  ApplyTagRulesResponse:
+    properties:
+      added:
+        example: 12
+        type: integer
+      removed:
+        example: 0
+        type: integer
+      updated:
+        example: 1
+        type: integer
+    type: object
   Bank:
     properties:
       code:
@@ -60,15 +83,21 @@ definitions:
   ConfirmInvoiceImportRequest:
     properties:
       rows:
-        example:
-        - 0
-        - 1
-        - 4
         items:
-          type: integer
+          $ref: '#/definitions/ConfirmInvoiceRow'
         type: array
     required:
     - rows
+    type: object
+  ConfirmInvoiceRow:
+    properties:
+      position:
+        example: 3
+        type: integer
+      tags:
+        items:
+          $ref: '#/definitions/TagRef'
+        type: array
     type: object
   CreateBankAccountRequest:
     properties:
@@ -195,6 +224,72 @@ definitions:
     - description
     - recurrence
     type: object
+  CreateTagRequest:
+    properties:
+      color:
+        example: '#1a2b3c'
+        type: string
+      isPerson:
+        example: true
+        type: boolean
+      name:
+        example: Luiza
+        maxLength: 50
+        type: string
+    required:
+    - name
+    type: object
+  CreateTagRuleRequest:
+    properties:
+      actions:
+        items:
+          $ref: '#/definitions/TagRef'
+        type: array
+      appliesTo:
+        enum:
+        - EXPENSE
+        - RECURRING_EXPENSE
+        - INCOME
+        - ANY
+        example: ANY
+        type: string
+      conditions:
+        $ref: '#/definitions/RuleConditions'
+      enabled:
+        example: true
+        type: boolean
+      name:
+        example: Uber rides for Luiza
+        maxLength: 100
+        type: string
+      priority:
+        description: 'Priority orders the rules: a lower number wins when two rules
+          give the same tag; ties go to the older rule.'
+        example: 0
+        minimum: 0
+        type: integer
+    required:
+    - actions
+    - conditions
+    - name
+    type: object
+  DescriptionCondition:
+    properties:
+      op:
+        enum:
+        - CONTAINS
+        - STARTS_WITH
+        - EQUALS
+        example: CONTAINS
+        type: string
+      value:
+        example: uber
+        maxLength: 100
+        type: string
+    required:
+    - op
+    - value
+    type: object
   Error:
     properties:
       data:
@@ -269,6 +364,12 @@ definitions:
           INVOICE).
         example: 0193a5c2-7d4e-7b1a-9f3c-2b8e4d6a1c10
         type: string
+      tags:
+        description: Tags are the expense's tags, by name; always present, possibly
+          empty.
+        items:
+          $ref: '#/definitions/ItemTag'
+        type: array
     type: object
   ExpenseBreakdown:
     properties:
@@ -314,6 +415,12 @@ definitions:
       seriesId:
         example: 0193a5c2-7d4e-7b1a-9f3c-2b8e4d6a1c04
         type: string
+      tags:
+        description: Tags are the series' tags (shared by every segment); always present,
+          possibly empty.
+        items:
+          $ref: '#/definitions/ItemTag'
+        type: array
     type: object
   IncomeBreakdown:
     properties:
@@ -350,6 +457,11 @@ definitions:
       seriesId:
         example: 0193a5c2-7d4e-7b1a-9f3c-2b8e4d6a1c04
         type: string
+      tags:
+        description: Tags are the series' tags; always present, possibly empty.
+        items:
+          $ref: '#/definitions/ItemTag'
+        type: array
     type: object
   Installment:
     properties:
@@ -500,6 +612,13 @@ definitions:
           expense of the account (a subscription): it is already counted, so it can't be added.
         example: 0193a5c2-7d4e-7b1a-9f3c-2b8e4d6a1c04
         type: string
+      suggestedTags:
+        description: |-
+          SuggestedTags are the tags the tag rules would give the expense if this MISSING or
+          UNKNOWN_CARD row were added now; computed on each read, never stored.
+        items:
+          $ref: '#/definitions/ItemTag'
+        type: array
     type: object
   InvoiceUpload:
     properties:
@@ -511,6 +630,32 @@ definitions:
         - QUEUED
         - FAILED
         example: QUEUED
+        type: string
+    type: object
+  ItemTag:
+    properties:
+      color:
+        example: '#1a2b3c'
+        type: string
+      isPerson:
+        example: true
+        type: boolean
+      name:
+        example: Luiza
+        type: string
+      ruleId:
+        example: 0193a5c2-7d4e-7b1a-9f3c-2b8e4d6a1c21
+        type: string
+      share:
+        $ref: '#/definitions/Share'
+      source:
+        enum:
+        - MANUAL
+        - RULE
+        example: RULE
+        type: string
+      tagId:
+        example: 0193a5c2-7d4e-7b1a-9f3c-2b8e4d6a1c20
         type: string
     type: object
   LoginRequest:
@@ -727,6 +872,12 @@ definitions:
       seriesId:
         example: 0193a5c2-7d4e-7b1a-9f3c-2b8e4d6a1c05
         type: string
+      tags:
+        description: Tags are the series' tags (shared by every segment); always present,
+          possibly empty.
+        items:
+          $ref: '#/definitions/ItemTag'
+        type: array
     type: object
   RecurringExpenseOccurrence:
     properties:
@@ -757,6 +908,11 @@ definitions:
       seriesId:
         example: 0193a5c2-7d4e-7b1a-9f3c-2b8e4d6a1c05
         type: string
+      tags:
+        description: Tags are the series' tags; always present, possibly empty.
+        items:
+          $ref: '#/definitions/ItemTag'
+        type: array
     type: object
   RegisterRequest:
     properties:
@@ -800,6 +956,17 @@ definitions:
         example: "2026-12-08T14:03:00Z"
         type: string
     type: object
+  RuleConditions:
+    properties:
+      bankAccountId:
+        example: 0193a5c2-7d4e-7b1a-9f3c-2b8e4d6a1c01
+        type: string
+      cardId:
+        example: 0193a5c2-7d4e-7b1a-9f3c-2b8e4d6a1c02
+        type: string
+      description:
+        $ref: '#/definitions/DescriptionCondition'
+    type: object
   SetIncomeOccurrenceRequest:
     properties:
       amount:
@@ -809,6 +976,15 @@ definitions:
         example: false
         type: boolean
     type: object
+  SetItemTagsRequest:
+    properties:
+      tags:
+        items:
+          $ref: '#/definitions/TagRef'
+        type: array
+    required:
+    - tags
+    type: object
   SetRecurringExpenseOccurrenceRequest:
     properties:
       amount:
@@ -817,6 +993,15 @@ definitions:
       skipped:
         example: false
         type: boolean
+    type: object
+  Share:
+    properties:
+      amount:
+        example: "40.00"
+        type: string
+      percent:
+        example: "50"
+        type: string
     type: object
   StopIncomeRequest:
     properties:
@@ -837,6 +1022,62 @@ definitions:
         type: string
     required:
     - end
+    type: object
+  Tag:
+    properties:
+      color:
+        example: '#1a2b3c'
+        type: string
+      id:
+        example: 0193a5c2-7d4e-7b1a-9f3c-2b8e4d6a1c20
+        type: string
+      isPerson:
+        example: true
+        type: boolean
+      name:
+        example: Luiza
+        type: string
+    type: object
+  TagRef:
+    properties:
+      share:
+        $ref: '#/definitions/Share'
+      tagId:
+        example: 0193a5c2-7d4e-7b1a-9f3c-2b8e4d6a1c20
+        type: string
+    required:
+    - tagId
+    type: object
+  TagRule:
+    properties:
+      actions:
+        items:
+          $ref: '#/definitions/TagRef'
+        type: array
+      appliesTo:
+        enum:
+        - EXPENSE
+        - RECURRING_EXPENSE
+        - INCOME
+        - ANY
+        example: ANY
+        type: string
+      conditions:
+        $ref: '#/definitions/RuleConditions'
+      enabled:
+        example: true
+        type: boolean
+      id:
+        example: 0193a5c2-7d4e-7b1a-9f3c-2b8e4d6a1c21
+        type: string
+      name:
+        example: Uber rides for Luiza
+        type: string
+      priority:
+        description: 'Priority: a lower number wins when two rules give the same tag;
+          ties go to the older rule.'
+        example: 0
+        type: integer
     type: object
   UpdateBankAccountRequest:
     properties:
@@ -906,6 +1147,49 @@ definitions:
         type: string
       recurrence:
         $ref: '#/definitions/Recurrence'
+    type: object
+  UpdateTagRequest:
+    properties:
+      color:
+        example: '#1a2b3c'
+        type: string
+      isPerson:
+        example: true
+        type: boolean
+      name:
+        example: Luiza
+        maxLength: 50
+        type: string
+    type: object
+  UpdateTagRuleRequest:
+    properties:
+      actions:
+        items:
+          $ref: '#/definitions/TagRef'
+        type: array
+      appliesTo:
+        enum:
+        - EXPENSE
+        - RECURRING_EXPENSE
+        - INCOME
+        - ANY
+        example: ANY
+        type: string
+      conditions:
+        $ref: '#/definitions/RuleConditions'
+      enabled:
+        example: true
+        type: boolean
+      name:
+        example: Uber rides for Luiza
+        maxLength: 100
+        type: string
+      priority:
+        description: 'Priority orders the rules: a lower number wins when two rules
+          give the same tag; ties go to the older rule.'
+        example: 0
+        minimum: 0
+        type: integer
     type: object
   User:
     properties:
@@ -1495,6 +1779,18 @@ paths:
         in: query
         name: bankAccountId
         type: string
+      - description: Only items with these tags (comma-separated tag IDs, at most
+          20)
+        in: query
+        name: tags
+        type: string
+      - description: any (default) or all, lowercase; anything else is a 422
+        enum:
+        - any
+        - all
+        in: query
+        name: tagMatch
+        type: string
       - description: Page number (default 1)
         in: query
         minimum: 1
@@ -1640,6 +1936,58 @@ paths:
       summary: Get an expense
       tags:
       - expenses
+  /expenses/{id}/tags:
+    put:
+      consumes:
+      - application/json
+      description: Replaces the tags with exactly the given ones; send [] to clear.
+        Tags left out are dismissed, so the rules won't add them back. Person tags
+        may carry a share of the amount.
+      parameters:
+      - description: Expense ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: The tags
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/SetItemTagsRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/Expense'
+              type: object
+        "400":
+          description: Malformed JSON
+          schema:
+            $ref: '#/definitions/Error'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/Error'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/Error'
+        "422":
+          description: Unknown tag, duplicate, or a share that does not fit
+          schema:
+            $ref: '#/definitions/Error'
+      security:
+      - BearerAuth: []
+      summary: Set the tags of an expense
+      tags:
+      - expenses
   /imports:
     get:
       parameters:
@@ -1719,10 +2067,13 @@ paths:
     post:
       consumes:
       - application/json
-      description: Adds the MISSING and UNKNOWN_CARD rows at the given positions as
-        invoice expenses (creating the unknown cards), in one transaction. A row k/N
-        becomes the whole purchase with N installments, so the next invoices match
-        it. An import can be confirmed once.
+      description: 'At least one row is required. Adds the MISSING and UNKNOWN_CARD
+        rows at the given positions as invoice expenses (creating the unknown cards),
+        in one transaction. A row k/N becomes the whole purchase with N installments,
+        so the next invoices match it. Each row may carry `tags`: left out, the tag
+        rules tag the new expense; given (even `[]`), the expense gets exactly those
+        tags as manual ones. Bad tags fail the whole confirmation. An import can be
+        confirmed once.'
       parameters:
       - description: Execution ID
         in: path
@@ -1764,7 +2115,8 @@ paths:
           schema:
             $ref: '#/definitions/Error'
         "422":
-          description: A position isn't an addable row
+          description: A position isn't an addable row, the tags are invalid, or no
+            row was chosen
           schema:
             $ref: '#/definitions/Error'
       security:
@@ -1823,6 +2175,18 @@ paths:
         in: query
         name: to
         required: true
+        type: string
+      - description: Only items with these tags (comma-separated tag IDs, at most
+          20)
+        in: query
+        name: tags
+        type: string
+      - description: any (default) or all, lowercase; anything else is a 422
+        enum:
+        - any
+        - all
+        in: query
+        name: tagMatch
         type: string
       - description: Page number (default 1)
         in: query
@@ -2198,6 +2562,58 @@ paths:
       summary: Stop a series
       tags:
       - incomes
+  /incomes/{id}/tags:
+    put:
+      consumes:
+      - application/json
+      description: Replaces the tags with exactly the given ones; send [] to clear.
+        Tags left out are dismissed, so the rules won't add them back. Shares are
+        not allowed on incomes.
+      parameters:
+      - description: Income ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: The tags
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/SetItemTagsRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/Income'
+              type: object
+        "400":
+          description: Malformed JSON
+          schema:
+            $ref: '#/definitions/Error'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/Error'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/Error'
+        "422":
+          description: Unknown tag, duplicate, or a share that does not fit
+          schema:
+            $ref: '#/definitions/Error'
+      security:
+      - BearerAuth: []
+      summary: Set the tags of an income series
+      tags:
+      - incomes
   /me:
     delete:
       description: 'LGPD right to erasure: anonymizes the name, email and password
@@ -2379,6 +2795,18 @@ paths:
         in: query
         name: to
         required: true
+        type: string
+      - description: Only items with these tags (comma-separated tag IDs, at most
+          20)
+        in: query
+        name: tags
+        type: string
+      - description: any (default) or all, lowercase; anything else is a 422
+        enum:
+        - any
+        - all
+        in: query
+        name: tagMatch
         type: string
       - description: Page number (default 1)
         in: query
@@ -2756,6 +3184,499 @@ paths:
       summary: Stop a series
       tags:
       - recurring-expenses
+  /recurring-expenses/{id}/tags:
+    put:
+      consumes:
+      - application/json
+      description: Replaces the tags with exactly the given ones; send [] to clear.
+        Tags left out are dismissed, so the rules won't add them back. Shares are
+        measured against the latest amount of the series.
+      parameters:
+      - description: Recurring expense ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: The tags
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/SetItemTagsRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/RecurringExpense'
+              type: object
+        "400":
+          description: Malformed JSON
+          schema:
+            $ref: '#/definitions/Error'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/Error'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/Error'
+        "422":
+          description: Unknown tag, duplicate, or a share that does not fit
+          schema:
+            $ref: '#/definitions/Error'
+      security:
+      - BearerAuth: []
+      summary: Set the tags of a recurring expense's series
+      tags:
+      - recurring-expenses
+  /tag-rules:
+    get:
+      parameters:
+      - description: Page number (default 1)
+        in: query
+        minimum: 1
+        name: page
+        type: integer
+      - description: Items per page (default 20, at most 100)
+        in: query
+        maximum: 100
+        minimum: 1
+        name: pageSize
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/Response'
+            - properties:
+                data:
+                  allOf:
+                  - $ref: '#/definitions/Page'
+                  - properties:
+                      items:
+                        items:
+                          $ref: '#/definitions/TagRule'
+                        type: array
+                    type: object
+              type: object
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/Error'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/Error'
+      security:
+      - BearerAuth: []
+      summary: List tag rules
+      tags:
+      - tag-rules
+    post:
+      consumes:
+      - application/json
+      description: When two rules give the same tag, the one with the lower `priority`
+        number wins; ties go to the older rule.
+      parameters:
+      - description: New rule
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/CreateTagRuleRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            allOf:
+            - $ref: '#/definitions/Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/TagRule'
+              type: object
+        "400":
+          description: Malformed JSON
+          schema:
+            $ref: '#/definitions/Error'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/Error'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/Error'
+      security:
+      - BearerAuth: []
+      summary: Create a tag rule
+      tags:
+      - tag-rules
+  /tag-rules/{id}:
+    delete:
+      description: The tags the rule gave stay on their items as manual tags.
+      parameters:
+      - description: Rule ID
+        in: path
+        name: id
+        required: true
+        type: string
+      responses:
+        "204":
+          description: No Content
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/Error'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/Error'
+      security:
+      - BearerAuth: []
+      summary: Delete a tag rule
+      tags:
+      - tag-rules
+    get:
+      parameters:
+      - description: Rule ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/TagRule'
+              type: object
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/Error'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/Error'
+      security:
+      - BearerAuth: []
+      summary: Get a tag rule
+      tags:
+      - tag-rules
+    patch:
+      consumes:
+      - application/json
+      parameters:
+      - description: Rule ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Fields to change
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/UpdateTagRuleRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/TagRule'
+              type: object
+        "400":
+          description: Malformed JSON
+          schema:
+            $ref: '#/definitions/Error'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/Error'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/Error'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/Error'
+      security:
+      - BearerAuth: []
+      summary: Update a tag rule
+      tags:
+      - tag-rules
+  /tag-rules/apply:
+    post:
+      consumes:
+      - application/json
+      description: Runs the rules over the expenses dated in the range and the series
+        active in it (the whole history when no bound is given), in one transaction.
+        Manual tags and dismissed tags are left alone.
+      parameters:
+      - description: Optional date range
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/ApplyTagRulesRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/ApplyTagRulesResponse'
+              type: object
+        "400":
+          description: Malformed JSON
+          schema:
+            $ref: '#/definitions/Error'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/Error'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/Error'
+      security:
+      - BearerAuth: []
+      summary: Apply the tag rules
+      tags:
+      - tag-rules
+  /tags:
+    get:
+      parameters:
+      - description: Only person tags (true) or only normal ones (false)
+        enum:
+        - "true"
+        - "false"
+        in: query
+        name: person
+        type: string
+      - description: Page number (default 1)
+        in: query
+        minimum: 1
+        name: page
+        type: integer
+      - description: Items per page (default 20, at most 100)
+        in: query
+        maximum: 100
+        minimum: 1
+        name: pageSize
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/Response'
+            - properties:
+                data:
+                  allOf:
+                  - $ref: '#/definitions/Page'
+                  - properties:
+                      items:
+                        items:
+                          $ref: '#/definitions/Tag'
+                        type: array
+                    type: object
+              type: object
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/Error'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/Error'
+      security:
+      - BearerAuth: []
+      summary: List tags
+      tags:
+      - tags
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: New tag
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/CreateTagRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            allOf:
+            - $ref: '#/definitions/Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/Tag'
+              type: object
+        "400":
+          description: Malformed JSON
+          schema:
+            $ref: '#/definitions/Error'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/Error'
+        "409":
+          description: The name is already taken
+          schema:
+            $ref: '#/definitions/Error'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/Error'
+      security:
+      - BearerAuth: []
+      summary: Create a tag
+      tags:
+      - tags
+  /tags/{id}:
+    delete:
+      parameters:
+      - description: Tag ID
+        in: path
+        name: id
+        required: true
+        type: string
+      responses:
+        "204":
+          description: No Content
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/Error'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/Error'
+      security:
+      - BearerAuth: []
+      summary: Delete a tag
+      tags:
+      - tags
+    get:
+      parameters:
+      - description: Tag ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/Tag'
+              type: object
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/Error'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/Error'
+      security:
+      - BearerAuth: []
+      summary: Get a tag
+      tags:
+      - tags
+    patch:
+      consumes:
+      - application/json
+      description: Omitted fields are kept. A person tag can't become a normal one
+        while shares use it.
+      parameters:
+      - description: Tag ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Fields to change
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/UpdateTagRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/Tag'
+              type: object
+        "400":
+          description: Malformed JSON
+          schema:
+            $ref: '#/definitions/Error'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/Error'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/Error'
+        "409":
+          description: The name is taken, or shares still use the tag
+          schema:
+            $ref: '#/definitions/Error'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/Error'
+      security:
+      - BearerAuth: []
+      summary: Update a tag
+      tags:
+      - tags
 securityDefinitions:
   BearerAuth:
     description: Access token from /auth/login, sent as "Bearer <token>".

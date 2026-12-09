@@ -8,6 +8,7 @@ import (
 	"github.com/jorgeloch/expreses_tracker/core/internal/application/actor"
 	appdto "github.com/jorgeloch/expreses_tracker/core/internal/application/dto"
 	"github.com/jorgeloch/expreses_tracker/core/internal/application/recurringexpense/dto"
+	"github.com/jorgeloch/expreses_tracker/core/internal/application/tagging"
 	"github.com/jorgeloch/expreses_tracker/core/internal/domain/entity"
 	"github.com/jorgeloch/expreses_tracker/core/internal/domain/repository"
 	"github.com/jorgeloch/expreses_tracker/core/internal/domain/service"
@@ -19,6 +20,7 @@ import (
 type ListRecurringExpenses struct {
 	RecurringExpenses repository.IRecurringExpenseRepository
 	Overrides         repository.IOccurrenceOverrideRepository
+	Tagger            tagging.Tagger
 }
 
 // Execute returns the occurrences ordered by date.
@@ -44,7 +46,31 @@ func (uc ListRecurringExpenses) occurrences(ctx context.Context, in dto.ListRecu
 	if err != nil {
 		return nil, err
 	}
+	selection, err := tagging.ParseFilter(in.TagFilterRequestDTO)
+	if err != nil {
+		return nil, err
+	}
 	expenses, err := uc.RecurringExpenses.ListInRange(ctx, userID, from, to)
+	if err != nil {
+		return nil, err
+	}
+	// Tags belong to the series, so the filter keeps whole series before expanding.
+	if matching, err := uc.Tagger.Matching(ctx, userID, valueobject.TaggedRecurringExpense, selection); err != nil {
+		return nil, err
+	} else if matching != nil {
+		kept := expenses[:0:0]
+		for _, e := range expenses {
+			if matching[e.SeriesID] {
+				kept = append(kept, e)
+			}
+		}
+		expenses = kept
+	}
+	seriesIDs := make([]valueobject.ID, len(expenses))
+	for i, e := range expenses {
+		seriesIDs[i] = e.SeriesID
+	}
+	tags, err := uc.Tagger.Load(ctx, userID, valueobject.TaggedRecurringExpense, seriesIDs)
 	if err != nil {
 		return nil, err
 	}
@@ -74,6 +100,7 @@ func (uc ListRecurringExpenses) occurrences(ctx context.Context, in dto.ListRecu
 				BankAccountID:      application.FormatOptionalID(e.BankAccountID),
 				CardID:             application.FormatOptionalID(e.CardID),
 				Overridden:         occ.Overridden,
+				Tags:               tags[e.SeriesID],
 			})
 		}
 	}

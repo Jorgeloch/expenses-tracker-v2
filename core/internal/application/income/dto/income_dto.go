@@ -12,4 +12,6 @@ type IncomeDTO struct {
 	Recurring   bool                  `json:"recurring" example:"true"`
 	Date        *string               `json:"date,omitempty" format:"date" example:"2026-11-05"`
 	Recurrence  *appdto.RecurrenceDTO `json:"recurrence,omitempty"`
+	// Tags are the series' tags (shared by every segment); always present, possibly empty.
+	Tags []appdto.ItemTagDTO `json:"tags"`
 } //@name Income

@@ -2,12 +2,13 @@ package expense
 
 import (
 	"github.com/jorgeloch/expreses_tracker/core/internal/application"
+	appdto "github.com/jorgeloch/expreses_tracker/core/internal/application/dto"
 	"github.com/jorgeloch/expreses_tracker/core/internal/application/expense/dto"
 	"github.com/jorgeloch/expreses_tracker/core/internal/domain/entity"
 	"github.com/jorgeloch/expreses_tracker/core/internal/domain/valueobject"
 )
 
-func toExpenseDTO(e entity.Expense, installments []entity.Installment) dto.ExpenseDTO {
+func toExpenseDTO(e entity.Expense, installments []entity.Installment, tags []appdto.ItemTagDTO) dto.ExpenseDTO {
 	out := dto.ExpenseDTO{
 		ID:             e.ID.String(),
 		Description:    e.Description,
@@ -20,6 +21,7 @@ func toExpenseDTO(e entity.Expense, installments []entity.Installment) dto.Expen
 		CardID:         application.FormatOptionalID(e.CardID),
 		SourceImportID: application.FormatOptionalID(e.SourceImportID),
 		Installments:   make([]dto.InstallmentDTO, len(installments)),
+		Tags:           tags,
 	}
 	for i, in := range installments {
 		out.Installments[i] = dto.InstallmentDTO{

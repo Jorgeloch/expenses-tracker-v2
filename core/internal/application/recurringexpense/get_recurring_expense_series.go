@@ -6,12 +6,15 @@ import (
 	"github.com/jorgeloch/expreses_tracker/core/internal/application"
 	appdto "github.com/jorgeloch/expreses_tracker/core/internal/application/dto"
 	"github.com/jorgeloch/expreses_tracker/core/internal/application/recurringexpense/dto"
+	"github.com/jorgeloch/expreses_tracker/core/internal/application/tagging"
 	"github.com/jorgeloch/expreses_tracker/core/internal/domain/repository"
+	"github.com/jorgeloch/expreses_tracker/core/internal/domain/valueobject"
 )
 
 // GetRecurringExpenseSeries returns every segment of the series, oldest first.
 type GetRecurringExpenseSeries struct {
 	RecurringExpenses repository.IRecurringExpenseRepository
+	Tagger            tagging.Tagger
 }
 
 // Execute takes the ID of any segment of the series.
@@ -29,5 +32,9 @@ func (uc GetRecurringExpenseSeries) Execute(ctx context.Context, in dto.GetRecur
 	if err != nil {
 		return none, err
 	}
-	return application.SlicePage(toRecurringExpenseDTOs(series), page), nil
+	tags, err := uc.Tagger.Load(ctx, userID, valueobject.TaggedRecurringExpense, []valueobject.ID{expense.SeriesID})
+	if err != nil {
+		return none, err
+	}
+	return application.SlicePage(toRecurringExpenseDTOs(series, tags), page), nil
 }

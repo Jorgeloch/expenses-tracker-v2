@@ -146,6 +146,13 @@ func (r ExpenseRepository) ListByUser(ctx context.Context, userID valueobject.ID
 	if f.BankAccountID != nil {
 		q = q.Where("bank_account_id = ?", f.BankAccountID.Value)
 	}
+	if f.Tags != nil {
+		tagged, err := itemsWithTags(q, userID, valueobject.TaggedExpense, *f.Tags)
+		if err != nil {
+			return repository.Paged[repository.ExpenseWithInstallments]{}, err
+		}
+		q = q.Where("id IN (?)", tagged)
+	}
 	var models []expenseModel
 	total, err := findPage(q, "date DESC, id DESC", page, preloadInstallments, &models)
 	return mapPaged(models, total, expenseModel.toEntity), err

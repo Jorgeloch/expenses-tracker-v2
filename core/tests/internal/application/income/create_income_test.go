@@ -38,3 +38,23 @@ func TestCreateIncomeFlagMustMatchFields(t *testing.T) {
 		}
 	}
 }
+
+func TestCreateIncomeRunsTheTagRules(t *testing.T) {
+	f := newFixture()
+	ctx, _ := ts.UserContext(t)
+	tag := f.tag(t, ctx, "Work", false)
+	f.rule(t, ctx, "salary", tag)
+
+	got := f.salary(t, ctx)
+	if len(got.Tags) != 1 || got.Tags[0].Name != "Work" || got.Tags[0].Source != "RULE" {
+		t.Errorf("recurring income tags = %+v", got.Tags)
+	}
+	standalone := f.mustCreate(t, ctx, dto.CreateIncomeRequestDTO{Description: "Salary bonus", Amount: "1.00", Date: ts.Ptr("2026-11-01")})
+	if len(standalone.Tags) != 1 {
+		t.Errorf("standalone income tags = %+v", standalone.Tags)
+	}
+	plain := f.mustCreate(t, ctx, dto.CreateIncomeRequestDTO{Description: "Gift", Amount: "1.00", Date: ts.Ptr("2026-11-01")})
+	if plain.Tags == nil || len(plain.Tags) != 0 {
+		t.Errorf("no matching rule: %#v, want []", plain.Tags)
+	}
+}

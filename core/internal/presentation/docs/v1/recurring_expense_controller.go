@@ -31,6 +31,8 @@ type RecurringExpenseController interface {
 	//	@Security		BearerAuth
 	//	@Param			from	query		string	true	"First date (YYYY-MM-DD)"	format(date)
 	//	@Param			to		query		string	true	"Last date (YYYY-MM-DD)"	format(date)
+	//	@Param		tags		query		string	false	"Only items with these tags (comma-separated tag IDs, at most 20)"
+	//	@Param		tagMatch	query		string	false	"any (default) or all, lowercase; anything else is a 422"	Enums(any, all)
 	//	@Param		page		query		int		false		"Page number (default 1)"		minimum(1)
 	//	@Param		pageSize		query		int		false		"Items per page (default 20, at most 100)"		minimum(1)		maximum(100)
 	//	@Success		200		{object}		shared.Response{data=shared.Page{items=[]dto.RecurringExpenseOccurrenceDTO}}
@@ -144,4 +146,22 @@ type RecurringExpenseController interface {
 	//	@Failure	404	{object}	shared.ErrorResponse	"Unknown recurring expense or no override on that date"
 	//	@Router		/recurring-expenses/{id}/occurrences/{date} [delete]
 	ClearOccurrence(c *gin.Context)
+
+	// SetTags replaces the tags of a recurring expense's series.
+	//
+	//	@Summary		Set the tags of a recurring expense's series
+	//	@Description	Replaces the tags with exactly the given ones; send [] to clear. Tags left out are dismissed, so the rules won't add them back. Shares are measured against the latest amount of the series.
+	//	@Tags			recurring-expenses
+	//	@Accept			json
+	//	@Produce		json
+	//	@Security		BearerAuth
+	//	@Param			id		path		string						true	"Recurring expense ID"
+	//	@Param			body	body		dto.SetItemTagsRequestDTO	true	"The tags"
+	//	@Success		200		{object}	shared.Response{data=dto.RecurringExpenseDTO}
+	//	@Failure		400		{object}	shared.ErrorResponse	"Malformed JSON"
+	//	@Failure		401		{object}	shared.ErrorResponse
+	//	@Failure		404		{object}	shared.ErrorResponse
+	//	@Failure		422		{object}	shared.ErrorResponse	"Unknown tag, duplicate, or a share that does not fit"
+	//	@Router			/recurring-expenses/{id}/tags [put]
+	SetTags(c *gin.Context)
 }

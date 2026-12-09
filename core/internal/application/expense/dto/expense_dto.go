@@ -1,5 +1,7 @@
 package dto
 
+import appdto "github.com/jorgeloch/expreses_tracker/core/internal/application/dto"
+
 // ExpenseDTO is a one-off expense. `amount` is the total, always positive; a REFUND counts
 // negatively. Credit expenses have a bank account, an optional card and their installments.
 type ExpenseDTO struct {
@@ -15,4 +17,6 @@ type ExpenseDTO struct {
 	// SourceImportID is the invoice import that added the expense (source INVOICE).
 	SourceImportID *string          `json:"sourceImportId,omitempty" example:"0193a5c2-7d4e-7b1a-9f3c-2b8e4d6a1c10"`
 	Installments   []InstallmentDTO `json:"installments"`
+	// Tags are the expense's tags, by name; always present, possibly empty.
+	Tags []appdto.ItemTagDTO `json:"tags"`
 } //@name Expense

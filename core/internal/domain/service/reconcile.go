@@ -1,9 +1,7 @@
 package service
 
 import (
-	"strings"
 	"time"
-	"unicode"
 
 	"github.com/jorgeloch/expreses_tracker/core/internal/domain/domainerr"
 	"github.com/jorgeloch/expreses_tracker/core/internal/domain/entity"
@@ -176,7 +174,7 @@ func pickOccurrence(entries []*recurringEntry, l valueobject.InvoiceLine, cardID
 	if l.InInstallments() || l.Kind != valueobject.Purchase {
 		return nil
 	}
-	want := normalizeDescription(l.Description)
+	want := valueobject.NormalizeText(l.Description)
 	var best *recurringEntry
 	bestDays, bestSame := 0, false
 	for _, e := range entries {
@@ -190,7 +188,7 @@ func pickOccurrence(entries []*recurringEntry, l valueobject.InvoiceLine, cardID
 		if days > RecurringMatchDays {
 			continue
 		}
-		same := normalizeDescription(e.expense.Description) == want
+		same := valueobject.NormalizeText(e.expense.Description) == want
 		if best == nil || days < bestDays || (days == bestDays && same && !bestSame) {
 			best, bestDays, bestSame = e, days, same
 		}
@@ -238,7 +236,7 @@ func billEntries(account entity.BankAccount, stored []repository.ExpenseWithInst
 
 func pickEntry(entries []*billEntry, l valueobject.InvoiceLine, cardID *valueobject.ID) *billEntry {
 	var fallback *billEntry
-	want := normalizeDescription(l.Description)
+	want := valueobject.NormalizeText(l.Description)
 	for _, e := range entries {
 		if e.used || !sameCard(e.expense.CardID, cardID) || e.installment.Amount != l.Amount {
 			continue
@@ -250,7 +248,7 @@ func pickEntry(entries []*billEntry, l valueobject.InvoiceLine, cardID *valueobj
 		} else if e.installment.Total != 1 || !sameDay(e.expense.Date, l.Date) || e.expense.Kind != l.Kind {
 			continue
 		}
-		if normalizeDescription(e.expense.Description) == want {
+		if valueobject.NormalizeText(e.expense.Description) == want {
 			return e
 		}
 		if fallback == nil {
@@ -275,26 +273,4 @@ func absMonths(a, b valueobject.YearMonth) int {
 		return -d
 	}
 	return d
-}
-
-var accentFolder = strings.NewReplacer(
-	"á", "a", "à", "a", "â", "a", "ã", "a", "ä", "a",
-	"é", "e", "ê", "e", "è", "e", "ë", "e",
-	"í", "i", "î", "i", "ì", "i", "ï", "i",
-	"ó", "o", "ô", "o", "õ", "o", "ò", "o", "ö", "o",
-	"ú", "u", "û", "u", "ù", "u", "ü", "u",
-	"ç", "c", "ñ", "n",
-)
-
-// normalizeDescription lowers the case, removes accents and keeps only letters and digits,
-// so "DL *UberRides" and "dl*uberrides" are equal.
-func normalizeDescription(s string) string {
-	s = accentFolder.Replace(strings.ToLower(s))
-	var b strings.Builder
-	for _, r := range s {
-		if unicode.IsLetter(r) || unicode.IsDigit(r) {
-			b.WriteRune(r)
-		}
-	}
-	return b.String()
 }

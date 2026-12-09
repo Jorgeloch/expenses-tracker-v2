@@ -26,7 +26,7 @@ func newFixture() fixture {
 		create: card.CreateCard{Accounts: r.BankAccounts, Cards: r.Cards},
 		list:   card.ListCards{Accounts: r.BankAccounts, Cards: r.Cards},
 		update: card.UpdateCard{Cards: r.Cards, Tx: r.Tx},
-		delete: card.DeleteCard{Cards: r.Cards},
+		delete: card.DeleteCard{Cards: r.Cards, TagRules: r.TagRules, Assignments: r.TagAssignments, Tx: r.Tx},
 	}
 }
 

@@ -122,3 +122,48 @@ func TestExpenseRepositoryPages(t *testing.T) {
 		t.Errorf("past the end = total %d, %d items", past.Total, len(past.Items))
 	}
 }
+
+func TestExpenseRepositoryTagFilter(t *testing.T) {
+	db := openTestDB(t)
+	repo := persistence.ExpenseRepository{DB: db}
+	assignments := persistence.TagAssignmentRepository{DB: db}
+	ctx, me := ownerContext(t, db, "me@example.com")
+	a, b := storedTag(t, db, ctx, me, "a", false), storedTag(t, db, ctx, me, "b", false)
+
+	var ids []valueobject.ID
+	for i := range 5 {
+		ids = append(ids, storedExpense(t, db, ctx, me, "e", day(2026, 1, 1+i)).ID)
+	}
+	tag := func(expense, tagID valueobject.ID) entity.TagAssignment {
+		return assignment(t, me, valueobject.TaggedExpense, expense, tagID, valueobject.TagManual, nil, nil)
+	}
+	// ids[0], ids[1] have a; ids[1], ids[2] have b; ids[3], ids[4] have none.
+	create(t, ctx, assignments, tag(ids[0], a.ID), tag(ids[1], a.ID), tag(ids[1], b.ID), tag(ids[2], b.ID))
+
+	any := &repository.TagSelection{TagIDs: []valueobject.ID{a.ID, b.ID}, Match: valueobject.MatchAnyTag}
+	all := &repository.TagSelection{TagIDs: []valueobject.ID{a.ID, b.ID}, Match: valueobject.MatchAllTags}
+
+	got, err := repo.ListByUser(ctx, me.ID, repository.ExpenseFilter{Tags: any}, repository.All)
+	if err != nil || got.Total != 3 {
+		t.Fatalf("any = %d, %v; want 3", got.Total, err)
+	}
+	got, _ = repo.ListByUser(ctx, me.ID, repository.ExpenseFilter{Tags: all}, repository.All)
+	if got.Total != 1 || got.Items[0].Expense.ID != ids[1] {
+		t.Errorf("all = %+v", got)
+	}
+
+	// Combined with a date filter, and the total counts every match across pages.
+	from := day(2026, 1, 2)
+	got, _ = repo.ListByUser(ctx, me.ID, repository.ExpenseFilter{Tags: any, From: &from}, repository.All)
+	if got.Total != 2 {
+		t.Errorf("any from Jan 2 = %d, want 2", got.Total)
+	}
+	page, err := repo.ListByUser(ctx, me.ID, repository.ExpenseFilter{Tags: any}, repository.Page{Offset: 0, Limit: 2})
+	if err != nil || page.Total != 3 || len(page.Items) != 2 {
+		t.Errorf("page 1 = total %d, %d items, %v; want 3 and 2", page.Total, len(page.Items), err)
+	}
+	page, _ = repo.ListByUser(ctx, me.ID, repository.ExpenseFilter{Tags: any}, repository.Page{Offset: 2, Limit: 2})
+	if page.Total != 3 || len(page.Items) != 1 {
+		t.Errorf("page 2 = total %d, %d items; want 3 and 1", page.Total, len(page.Items))
+	}
+}

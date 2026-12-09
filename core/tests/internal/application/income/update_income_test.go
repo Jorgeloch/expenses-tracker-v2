@@ -2,6 +2,7 @@ package income_test
 
 import (
 	"errors"
+	appdto "github.com/jorgeloch/expreses_tracker/core/internal/application/dto"
 	"testing"
 
 	"github.com/jorgeloch/expreses_tracker/core/internal/application/income/dto"
@@ -69,5 +70,29 @@ func TestUpdateIncomeInPlace(t *testing.T) {
 	s := f.salary(t, ctx)
 	if _, err := f.update.Execute(ctx, dto.UpdateIncomeRequestDTO{ID: s.ID, Amount: ts.Ptr("1")}); !errors.Is(err, domainerr.ErrValidation) {
 		t.Errorf("in-place change of a started series = %v, want validation error", err)
+	}
+}
+
+func TestUpdateIncomeSplitKeepsTheSeriesTagsAndDoesntRunTheRules(t *testing.T) {
+	f := newFixture()
+	ctx, _ := ts.UserContext(t)
+	a, work := f.tag(t, ctx, "a", false), f.tag(t, ctx, "Work", false)
+	s := f.salary(t, ctx)
+	_, _ = f.setTags.Execute(ctx, appdto.SetItemTagsRequestDTO{ID: s.ID, Tags: tagRefs(a)})
+	// A rule created now would match the series, but editing never runs the rules.
+	f.rule(t, ctx, "salary", work)
+
+	next, err := f.update.Execute(ctx, dto.UpdateIncomeRequestDTO{ID: s.ID, From: "2026-04-01", Amount: ts.Ptr("5500")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(next.Tags) != 1 || next.Tags[0].Name != "a" {
+		t.Errorf("the new segment's tags = %+v, want the series' (a only)", next.Tags)
+	}
+	// Same for an in-place edit (a series that hasn't started).
+	future := f.mustCreate(t, ctx, dto.CreateIncomeRequestDTO{Description: "Bonus", Amount: "1.00", Recurring: true, Recurrence: rule("MONTHLY", "2027-01-05")})
+	edited, err := f.update.Execute(ctx, dto.UpdateIncomeRequestDTO{ID: future.ID, Description: ts.Ptr("Salary raise")})
+	if err != nil || len(edited.Tags) != 0 {
+		t.Errorf("an edit must not run the rules: %+v, %v", edited.Tags, err)
 	}
 }

@@ -2,9 +2,12 @@ package income
 
 import (
 	"context"
+	"time"
 
 	"github.com/jorgeloch/expreses_tracker/core/internal/application"
+	appdto "github.com/jorgeloch/expreses_tracker/core/internal/application/dto"
 	"github.com/jorgeloch/expreses_tracker/core/internal/application/income/dto"
+	"github.com/jorgeloch/expreses_tracker/core/internal/application/tagging"
 	"github.com/jorgeloch/expreses_tracker/core/internal/domain/domainerr"
 	"github.com/jorgeloch/expreses_tracker/core/internal/domain/entity"
 	"github.com/jorgeloch/expreses_tracker/core/internal/domain/repository"
@@ -21,6 +24,7 @@ import (
 type UpdateIncome struct {
 	Incomes   repository.IIncomeRepository
 	Overrides repository.IOccurrenceOverrideRepository
+	Tagger    tagging.Tagger
 	Tx        application.TxManager
 	Clock     application.Clock
 }
@@ -36,36 +40,75 @@ func (uc UpdateIncome) Execute(ctx context.Context, in dto.UpdateIncomeRequestDT
 		return dto.IncomeDTO{}, err
 	}
 
-	var result entity.Income
+	var (
+		result entity.Income
+		tags   []appdto.ItemTagDTO
+	)
 	err = uc.Tx.WithinTx(ctx, func(ctx context.Context) error {
-		_, income, err := findIncome(ctx, uc.Incomes, in.ID)
+		userID, income, err := findIncome(ctx, uc.Incomes, in.ID)
 		if err != nil {
 			return err
+		}
+		// The tags belong to the series, so editing never runs the rules; a new amount
+		// must still fit the series' person shares, checked before anything is written.
+		check := func(candidate entity.Income, split bool) error {
+			return uc.checkShares(ctx, userID, candidate, split, changes)
 		}
 		if splitAt == nil {
-			result, err = uc.changeInPlace(ctx, income, changes)
-			return err
+			result, err = uc.changeInPlace(ctx, income, changes, check)
+		} else {
+			result, err = uc.split(ctx, income, changes, *splitAt, check)
 		}
-		ended, next, err := income.SplitAt(*splitAt, changes)
 		if err != nil {
 			return err
 		}
-		if err := uc.Incomes.Update(ctx, ended); err != nil {
-			return err
-		}
-		if err := uc.Incomes.Create(ctx, next); err != nil {
-			return err
-		}
-		result = next
-		return uc.Overrides.Move(ctx, entity.OverrideOfIncome, income.ID, next.ID, *splitAt)
+		tags, err = uc.Tagger.LoadOne(ctx, userID, valueobject.TaggedIncome, result.SeriesID)
+		return err
 	})
 	if err != nil {
 		return dto.IncomeDTO{}, err
 	}
-	return toIncomeDTO(result), nil
+	return toIncomeDTO(result, tags), nil
 }
 
-func (uc UpdateIncome) changeInPlace(ctx context.Context, income entity.Income, changes entity.IncomeChanges) (entity.Income, error) {
+// checkShares re-validates the series' tags against the candidate's amount when the amount
+// changes and the candidate is (or becomes) the latest segment.
+func (uc UpdateIncome) checkShares(ctx context.Context, userID valueobject.ID, candidate entity.Income, split bool, changes entity.IncomeChanges) error {
+	if changes.Amount == nil {
+		return nil
+	}
+	if !split {
+		latest, err := latestSegment(ctx, uc.Incomes, userID, candidate.SeriesID)
+		if err != nil {
+			return err
+		}
+		if latest.ID != candidate.ID {
+			return nil
+		}
+	}
+	return uc.Tagger.Validate(ctx, userID, tagging.IncomeItem(candidate))
+}
+
+func (uc UpdateIncome) split(ctx context.Context, income entity.Income, changes entity.IncomeChanges, from time.Time, check func(entity.Income, bool) error) (entity.Income, error) {
+	ended, next, err := income.SplitAt(from, changes)
+	if err != nil {
+		return entity.Income{}, err
+	}
+	// Stricter than needed (the new segment is the series' latest only if nothing follows
+	// it) but harmless, so it is always checked.
+	if err := check(next, true); err != nil {
+		return entity.Income{}, err
+	}
+	if err := uc.Incomes.Update(ctx, ended); err != nil {
+		return entity.Income{}, err
+	}
+	if err := uc.Incomes.Create(ctx, next); err != nil {
+		return entity.Income{}, err
+	}
+	return next, uc.Overrides.Move(ctx, entity.OverrideOfIncome, income.ID, next.ID, from)
+}
+
+func (uc UpdateIncome) changeInPlace(ctx context.Context, income entity.Income, changes entity.IncomeChanges, check func(entity.Income, bool) error) (entity.Income, error) {
 	if income.IsRecurring {
 		if !income.Recurrence.Start.After(uc.Clock.Today()) {
 			return entity.Income{}, domainerr.Validation("this series has already started: send from=YYYY-MM-DD to change it from a date on")
@@ -76,6 +119,9 @@ func (uc UpdateIncome) changeInPlace(ctx context.Context, income entity.Income, 
 		}
 	}
 	if err := income.Change(changes); err != nil {
+		return entity.Income{}, err
+	}
+	if err := check(income, false); err != nil {
 		return entity.Income{}, err
 	}
 	return income, uc.Incomes.Update(ctx, income)

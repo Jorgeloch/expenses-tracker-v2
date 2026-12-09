@@ -1,6 +1,9 @@
 package testsupport
 
-import v1 "github.com/jorgeloch/expreses_tracker/core/internal/presentation/api/v1"
+import (
+	"github.com/jorgeloch/expreses_tracker/core/internal/application/tagging"
+	v1 "github.com/jorgeloch/expreses_tracker/core/internal/presentation/api/v1"
+)
 
 // Repositories bundles one fake of every repository, sharing state the way one database
 // would.
@@ -14,20 +17,27 @@ type Repositories struct {
 	RecurringExpenses *InMemoryRecurringExpenses
 	Overrides         *InMemoryOverrides
 	InvoiceImports    *InMemoryInvoiceImports
+	Tags              *InMemoryTags
+	TagRules          *InMemoryTagRules
+	TagAssignments    *InMemoryTagAssignments
 	Tx                NoTx
 }
 
 // NewRepositories returns empty fakes.
 func NewRepositories() *Repositories {
+	assignments := &InMemoryTagAssignments{}
 	return &Repositories{
 		Users:             NewInMemoryUsers(),
 		BankAccounts:      &InMemoryBankAccounts{},
 		Cards:             &InMemoryCards{},
-		Expenses:          &InMemoryExpenses{},
+		Expenses:          &InMemoryExpenses{Tags: assignments},
 		Incomes:           &InMemoryIncomes{},
 		RecurringExpenses: &InMemoryRecurringExpenses{},
 		Overrides:         &InMemoryOverrides{},
 		InvoiceImports:    &InMemoryInvoiceImports{},
+		Tags:              &InMemoryTags{},
+		TagRules:          &InMemoryTagRules{},
+		TagAssignments:    assignments,
 	}
 }
 
@@ -43,6 +53,14 @@ func (r *Repositories) V1() v1.Repositories {
 		RecurringExpenses: r.RecurringExpenses,
 		Overrides:         r.Overrides,
 		InvoiceImports:    r.InvoiceImports,
+		Tags:              r.Tags,
+		TagRules:          r.TagRules,
+		TagAssignments:    r.TagAssignments,
 		Tx:                r.Tx,
 	}
+}
+
+// NewTagger builds the tagging service on top of the fakes, the way BuildDeps does.
+func NewTagger(r *Repositories) tagging.Tagger {
+	return tagging.Tagger{Tags: r.Tags, Rules: r.TagRules, Assignments: r.TagAssignments}
 }

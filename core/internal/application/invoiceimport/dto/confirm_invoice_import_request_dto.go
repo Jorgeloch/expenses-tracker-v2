@@ -1,8 +1,8 @@
 package dto
 
-// ConfirmInvoiceImportRequestDTO approves a preview. `rows` are the positions of the
-// MISSING and UNKNOWN_CARD rows to add; an empty list adds nothing.
+// ConfirmInvoiceImportRequestDTO approves a preview. `rows` are the MISSING and
+// UNKNOWN_CARD rows to add, by `position`; at least one is required (an empty list is a 422).
 type ConfirmInvoiceImportRequestDTO struct {
-	ID   string `json:"-"`
-	Rows []int  `json:"rows" validate:"required" example:"0,1,4"`
+	ID   string                 `json:"-"`
+	Rows []ConfirmInvoiceRowDTO `json:"rows" validate:"required"`
 } //@name ConfirmInvoiceImportRequest

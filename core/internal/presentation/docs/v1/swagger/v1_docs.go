@@ -957,6 +957,22 @@ const docTemplatev1 = `{
                         "in": "query"
                     },
                     {
+                        "type": "string",
+                        "description": "Only items with these tags (comma-separated tag IDs, at most 20)",
+                        "name": "tags",
+                        "in": "query"
+                    },
+                    {
+                        "enum": [
+                            "any",
+                            "all"
+                        ],
+                        "type": "string",
+                        "description": "any (default) or all, lowercase; anything else is a 422",
+                        "name": "tagMatch",
+                        "in": "query"
+                    },
+                    {
                         "minimum": 1,
                         "type": "integer",
                         "description": "Page number (default 1)",
@@ -1188,6 +1204,88 @@ const docTemplatev1 = `{
                 }
             }
         },
+        "/expenses/{id}/tags": {
+            "put": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Replaces the tags with exactly the given ones; send [] to clear. Tags left out are dismissed, so the rules won't add them back. Person tags may carry a share of the amount.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "expenses"
+                ],
+                "summary": "Set the tags of an expense",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Expense ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "The tags",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/SetItemTagsRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/Expense"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "400": {
+                        "description": "Malformed JSON",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    },
+                    "422": {
+                        "description": "Unknown tag, duplicate, or a share that does not fit",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    }
+                }
+            }
+        },
         "/imports": {
             "get": {
                 "security": [
@@ -1326,7 +1424,7 @@ const docTemplatev1 = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Adds the MISSING and UNKNOWN_CARD rows at the given positions as invoice expenses (creating the unknown cards), in one transaction. A row k/N becomes the whole purchase with N installments, so the next invoices match it. An import can be confirmed once.",
+                "description": "At least one row is required. Adds the MISSING and UNKNOWN_CARD rows at the given positions as invoice expenses (creating the unknown cards), in one transaction. A row k/N becomes the whole purchase with N installments, so the next invoices match it. Each row may carry ` + "`" + `tags` + "`" + `: left out, the tag rules tag the new expense; given (even ` + "`" + `[]` + "`" + `), the expense gets exactly those tags as manual ones. Bad tags fail the whole confirmation. An import can be confirmed once.",
                 "consumes": [
                     "application/json"
                 ],
@@ -1399,7 +1497,7 @@ const docTemplatev1 = `{
                         }
                     },
                     "422": {
-                        "description": "A position isn't an addable row",
+                        "description": "A position isn't an addable row, the tags are invalid, or no row was chosen",
                         "schema": {
                             "$ref": "#/definitions/Error"
                         }
@@ -1484,6 +1582,22 @@ const docTemplatev1 = `{
                         "name": "to",
                         "in": "query",
                         "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Only items with these tags (comma-separated tag IDs, at most 20)",
+                        "name": "tags",
+                        "in": "query"
+                    },
+                    {
+                        "enum": [
+                            "any",
+                            "all"
+                        ],
+                        "type": "string",
+                        "description": "any (default) or all, lowercase; anything else is a 422",
+                        "name": "tagMatch",
+                        "in": "query"
                     },
                     {
                         "minimum": 1,
@@ -2082,6 +2196,88 @@ const docTemplatev1 = `{
                 }
             }
         },
+        "/incomes/{id}/tags": {
+            "put": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Replaces the tags with exactly the given ones; send [] to clear. Tags left out are dismissed, so the rules won't add them back. Shares are not allowed on incomes.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "incomes"
+                ],
+                "summary": "Set the tags of an income series",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Income ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "The tags",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/SetItemTagsRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/Income"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "400": {
+                        "description": "Malformed JSON",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    },
+                    "422": {
+                        "description": "Unknown tag, duplicate, or a share that does not fit",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    }
+                }
+            }
+        },
         "/me": {
             "get": {
                 "security": [
@@ -2374,6 +2570,22 @@ const docTemplatev1 = `{
                         "name": "to",
                         "in": "query",
                         "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Only items with these tags (comma-separated tag IDs, at most 20)",
+                        "name": "tags",
+                        "in": "query"
+                    },
+                    {
+                        "enum": [
+                            "any",
+                            "all"
+                        ],
+                        "type": "string",
+                        "description": "any (default) or all, lowercase; anything else is a 422",
+                        "name": "tagMatch",
+                        "in": "query"
                     },
                     {
                         "minimum": 1,
@@ -2977,9 +3189,855 @@ const docTemplatev1 = `{
                     }
                 }
             }
+        },
+        "/recurring-expenses/{id}/tags": {
+            "put": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Replaces the tags with exactly the given ones; send [] to clear. Tags left out are dismissed, so the rules won't add them back. Shares are measured against the latest amount of the series.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "recurring-expenses"
+                ],
+                "summary": "Set the tags of a recurring expense's series",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Recurring expense ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "The tags",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/SetItemTagsRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/RecurringExpense"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "400": {
+                        "description": "Malformed JSON",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    },
+                    "422": {
+                        "description": "Unknown tag, duplicate, or a share that does not fit",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    }
+                }
+            }
+        },
+        "/tag-rules": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "tag-rules"
+                ],
+                "summary": "List tag rules",
+                "parameters": [
+                    {
+                        "minimum": 1,
+                        "type": "integer",
+                        "description": "Page number (default 1)",
+                        "name": "page",
+                        "in": "query"
+                    },
+                    {
+                        "maximum": 100,
+                        "minimum": 1,
+                        "type": "integer",
+                        "description": "Items per page (default 20, at most 100)",
+                        "name": "pageSize",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "allOf": [
+                                                {
+                                                    "$ref": "#/definitions/Page"
+                                                },
+                                                {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "items": {
+                                                            "type": "array",
+                                                            "items": {
+                                                                "$ref": "#/definitions/TagRule"
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            ]
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    },
+                    "422": {
+                        "description": "Unprocessable Entity",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    }
+                }
+            },
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "When two rules give the same tag, the one with the lower ` + "`" + `priority` + "`" + ` number wins; ties go to the older rule.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "tag-rules"
+                ],
+                "summary": "Create a tag rule",
+                "parameters": [
+                    {
+                        "description": "New rule",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/CreateTagRuleRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/TagRule"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "400": {
+                        "description": "Malformed JSON",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    },
+                    "422": {
+                        "description": "Unprocessable Entity",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    }
+                }
+            }
+        },
+        "/tag-rules/apply": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Runs the rules over the expenses dated in the range and the series active in it (the whole history when no bound is given), in one transaction. Manual tags and dismissed tags are left alone.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "tag-rules"
+                ],
+                "summary": "Apply the tag rules",
+                "parameters": [
+                    {
+                        "description": "Optional date range",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/ApplyTagRulesRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/ApplyTagRulesResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "400": {
+                        "description": "Malformed JSON",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    },
+                    "422": {
+                        "description": "Unprocessable Entity",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    }
+                }
+            }
+        },
+        "/tag-rules/{id}": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "tag-rules"
+                ],
+                "summary": "Get a tag rule",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Rule ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/TagRule"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "The tags the rule gave stay on their items as manual tags.",
+                "tags": [
+                    "tag-rules"
+                ],
+                "summary": "Delete a tag rule",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Rule ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No Content"
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    }
+                }
+            },
+            "patch": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "tag-rules"
+                ],
+                "summary": "Update a tag rule",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Rule ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Fields to change",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/UpdateTagRuleRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/TagRule"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "400": {
+                        "description": "Malformed JSON",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    },
+                    "422": {
+                        "description": "Unprocessable Entity",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    }
+                }
+            }
+        },
+        "/tags": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "tags"
+                ],
+                "summary": "List tags",
+                "parameters": [
+                    {
+                        "enum": [
+                            "true",
+                            "false"
+                        ],
+                        "type": "string",
+                        "description": "Only person tags (true) or only normal ones (false)",
+                        "name": "person",
+                        "in": "query"
+                    },
+                    {
+                        "minimum": 1,
+                        "type": "integer",
+                        "description": "Page number (default 1)",
+                        "name": "page",
+                        "in": "query"
+                    },
+                    {
+                        "maximum": 100,
+                        "minimum": 1,
+                        "type": "integer",
+                        "description": "Items per page (default 20, at most 100)",
+                        "name": "pageSize",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "allOf": [
+                                                {
+                                                    "$ref": "#/definitions/Page"
+                                                },
+                                                {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "items": {
+                                                            "type": "array",
+                                                            "items": {
+                                                                "$ref": "#/definitions/Tag"
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            ]
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    },
+                    "422": {
+                        "description": "Unprocessable Entity",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    }
+                }
+            },
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "tags"
+                ],
+                "summary": "Create a tag",
+                "parameters": [
+                    {
+                        "description": "New tag",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/CreateTagRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/Tag"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "400": {
+                        "description": "Malformed JSON",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    },
+                    "409": {
+                        "description": "The name is already taken",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    },
+                    "422": {
+                        "description": "Unprocessable Entity",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    }
+                }
+            }
+        },
+        "/tags/{id}": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "tags"
+                ],
+                "summary": "Get a tag",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Tag ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/Tag"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "tags": [
+                    "tags"
+                ],
+                "summary": "Delete a tag",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Tag ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No Content"
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    }
+                }
+            },
+            "patch": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Omitted fields are kept. A person tag can't become a normal one while shares use it.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "tags"
+                ],
+                "summary": "Update a tag",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Tag ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Fields to change",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/UpdateTagRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/Tag"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "400": {
+                        "description": "Malformed JSON",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    },
+                    "409": {
+                        "description": "The name is taken, or shares still use the tag",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    },
+                    "422": {
+                        "description": "Unprocessable Entity",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    }
+                }
+            }
         }
     },
     "definitions": {
+        "ApplyTagRulesRequest": {
+            "type": "object",
+            "properties": {
+                "from": {
+                    "type": "string",
+                    "format": "date",
+                    "example": "2026-01-01"
+                },
+                "to": {
+                    "type": "string",
+                    "format": "date",
+                    "example": "2026-12-31"
+                }
+            }
+        },
+        "ApplyTagRulesResponse": {
+            "type": "object",
+            "properties": {
+                "added": {
+                    "type": "integer",
+                    "example": 12
+                },
+                "removed": {
+                    "type": "integer",
+                    "example": 0
+                },
+                "updated": {
+                    "type": "integer",
+                    "example": 1
+                }
+            }
+        },
         "Bank": {
             "type": "object",
             "properties": {
@@ -3069,13 +4127,23 @@ const docTemplatev1 = `{
                 "rows": {
                     "type": "array",
                     "items": {
-                        "type": "integer"
-                    },
-                    "example": [
-                        0,
-                        1,
-                        4
-                    ]
+                        "$ref": "#/definitions/ConfirmInvoiceRow"
+                    }
+                }
+            }
+        },
+        "ConfirmInvoiceRow": {
+            "type": "object",
+            "properties": {
+                "position": {
+                    "type": "integer",
+                    "example": 3
+                },
+                "tags": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/TagRef"
+                    }
                 }
             }
         },
@@ -3245,6 +4313,94 @@ const docTemplatev1 = `{
                 }
             }
         },
+        "CreateTagRequest": {
+            "type": "object",
+            "required": [
+                "name"
+            ],
+            "properties": {
+                "color": {
+                    "type": "string",
+                    "example": "#1a2b3c"
+                },
+                "isPerson": {
+                    "type": "boolean",
+                    "example": true
+                },
+                "name": {
+                    "type": "string",
+                    "maxLength": 50,
+                    "example": "Luiza"
+                }
+            }
+        },
+        "CreateTagRuleRequest": {
+            "type": "object",
+            "required": [
+                "actions",
+                "conditions",
+                "name"
+            ],
+            "properties": {
+                "actions": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/TagRef"
+                    }
+                },
+                "appliesTo": {
+                    "type": "string",
+                    "enum": [
+                        "EXPENSE",
+                        "RECURRING_EXPENSE",
+                        "INCOME",
+                        "ANY"
+                    ],
+                    "example": "ANY"
+                },
+                "conditions": {
+                    "$ref": "#/definitions/RuleConditions"
+                },
+                "enabled": {
+                    "type": "boolean",
+                    "example": true
+                },
+                "name": {
+                    "type": "string",
+                    "maxLength": 100,
+                    "example": "Uber rides for Luiza"
+                },
+                "priority": {
+                    "description": "Priority orders the rules: a lower number wins when two rules give the same tag; ties go to the older rule.",
+                    "type": "integer",
+                    "minimum": 0,
+                    "example": 0
+                }
+            }
+        },
+        "DescriptionCondition": {
+            "type": "object",
+            "required": [
+                "op",
+                "value"
+            ],
+            "properties": {
+                "op": {
+                    "type": "string",
+                    "enum": [
+                        "CONTAINS",
+                        "STARTS_WITH",
+                        "EQUALS"
+                    ],
+                    "example": "CONTAINS"
+                },
+                "value": {
+                    "type": "string",
+                    "maxLength": 100,
+                    "example": "uber"
+                }
+            }
+        },
         "Error": {
             "type": "object",
             "properties": {
@@ -3341,6 +4497,13 @@ const docTemplatev1 = `{
                     "description": "SourceImportID is the invoice import that added the expense (source INVOICE).",
                     "type": "string",
                     "example": "0193a5c2-7d4e-7b1a-9f3c-2b8e4d6a1c10"
+                },
+                "tags": {
+                    "description": "Tags are the expense's tags, by name; always present, possibly empty.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/ItemTag"
+                    }
                 }
             }
         },
@@ -3401,6 +4564,13 @@ const docTemplatev1 = `{
                 "seriesId": {
                     "type": "string",
                     "example": "0193a5c2-7d4e-7b1a-9f3c-2b8e4d6a1c04"
+                },
+                "tags": {
+                    "description": "Tags are the series' tags (shared by every segment); always present, possibly empty.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/ItemTag"
+                    }
                 }
             }
         },
@@ -3449,6 +4619,13 @@ const docTemplatev1 = `{
                 "seriesId": {
                     "type": "string",
                     "example": "0193a5c2-7d4e-7b1a-9f3c-2b8e4d6a1c04"
+                },
+                "tags": {
+                    "description": "Tags are the series' tags; always present, possibly empty.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/ItemTag"
+                    }
                 }
             }
         },
@@ -3644,6 +4821,13 @@ const docTemplatev1 = `{
                     "description": "RecurringExpenseID is set instead of expenseId when the row is a charge of a recurring\nexpense of the account (a subscription): it is already counted, so it can't be added.",
                     "type": "string",
                     "example": "0193a5c2-7d4e-7b1a-9f3c-2b8e4d6a1c04"
+                },
+                "suggestedTags": {
+                    "description": "SuggestedTags are the tags the tag rules would give the expense if this MISSING or\nUNKNOWN_CARD row were added now; computed on each read, never stored.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/ItemTag"
+                    }
                 }
             }
         },
@@ -3661,6 +4845,42 @@ const docTemplatev1 = `{
                         "FAILED"
                     ],
                     "example": "QUEUED"
+                }
+            }
+        },
+        "ItemTag": {
+            "type": "object",
+            "properties": {
+                "color": {
+                    "type": "string",
+                    "example": "#1a2b3c"
+                },
+                "isPerson": {
+                    "type": "boolean",
+                    "example": true
+                },
+                "name": {
+                    "type": "string",
+                    "example": "Luiza"
+                },
+                "ruleId": {
+                    "type": "string",
+                    "example": "0193a5c2-7d4e-7b1a-9f3c-2b8e4d6a1c21"
+                },
+                "share": {
+                    "$ref": "#/definitions/Share"
+                },
+                "source": {
+                    "type": "string",
+                    "enum": [
+                        "MANUAL",
+                        "RULE"
+                    ],
+                    "example": "RULE"
+                },
+                "tagId": {
+                    "type": "string",
+                    "example": "0193a5c2-7d4e-7b1a-9f3c-2b8e4d6a1c20"
                 }
             }
         },
@@ -3950,6 +5170,13 @@ const docTemplatev1 = `{
                 "seriesId": {
                     "type": "string",
                     "example": "0193a5c2-7d4e-7b1a-9f3c-2b8e4d6a1c05"
+                },
+                "tags": {
+                    "description": "Tags are the series' tags (shared by every segment); always present, possibly empty.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/ItemTag"
+                    }
                 }
             }
         },
@@ -3989,6 +5216,13 @@ const docTemplatev1 = `{
                 "seriesId": {
                     "type": "string",
                     "example": "0193a5c2-7d4e-7b1a-9f3c-2b8e4d6a1c05"
+                },
+                "tags": {
+                    "description": "Tags are the series' tags; always present, possibly empty.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/ItemTag"
+                    }
                 }
             }
         },
@@ -4050,6 +5284,22 @@ const docTemplatev1 = `{
                 }
             }
         },
+        "RuleConditions": {
+            "type": "object",
+            "properties": {
+                "bankAccountId": {
+                    "type": "string",
+                    "example": "0193a5c2-7d4e-7b1a-9f3c-2b8e4d6a1c01"
+                },
+                "cardId": {
+                    "type": "string",
+                    "example": "0193a5c2-7d4e-7b1a-9f3c-2b8e4d6a1c02"
+                },
+                "description": {
+                    "$ref": "#/definitions/DescriptionCondition"
+                }
+            }
+        },
         "SetIncomeOccurrenceRequest": {
             "type": "object",
             "properties": {
@@ -4063,6 +5313,20 @@ const docTemplatev1 = `{
                 }
             }
         },
+        "SetItemTagsRequest": {
+            "type": "object",
+            "required": [
+                "tags"
+            ],
+            "properties": {
+                "tags": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/TagRef"
+                    }
+                }
+            }
+        },
         "SetRecurringExpenseOccurrenceRequest": {
             "type": "object",
             "properties": {
@@ -4073,6 +5337,19 @@ const docTemplatev1 = `{
                 "skipped": {
                     "type": "boolean",
                     "example": false
+                }
+            }
+        },
+        "Share": {
+            "type": "object",
+            "properties": {
+                "amount": {
+                    "type": "string",
+                    "example": "40.00"
+                },
+                "percent": {
+                    "type": "string",
+                    "example": "50"
                 }
             }
         },
@@ -4101,6 +5378,83 @@ const docTemplatev1 = `{
                     "type": "string",
                     "format": "date",
                     "example": "2027-06-30"
+                }
+            }
+        },
+        "Tag": {
+            "type": "object",
+            "properties": {
+                "color": {
+                    "type": "string",
+                    "example": "#1a2b3c"
+                },
+                "id": {
+                    "type": "string",
+                    "example": "0193a5c2-7d4e-7b1a-9f3c-2b8e4d6a1c20"
+                },
+                "isPerson": {
+                    "type": "boolean",
+                    "example": true
+                },
+                "name": {
+                    "type": "string",
+                    "example": "Luiza"
+                }
+            }
+        },
+        "TagRef": {
+            "type": "object",
+            "required": [
+                "tagId"
+            ],
+            "properties": {
+                "share": {
+                    "$ref": "#/definitions/Share"
+                },
+                "tagId": {
+                    "type": "string",
+                    "example": "0193a5c2-7d4e-7b1a-9f3c-2b8e4d6a1c20"
+                }
+            }
+        },
+        "TagRule": {
+            "type": "object",
+            "properties": {
+                "actions": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/TagRef"
+                    }
+                },
+                "appliesTo": {
+                    "type": "string",
+                    "enum": [
+                        "EXPENSE",
+                        "RECURRING_EXPENSE",
+                        "INCOME",
+                        "ANY"
+                    ],
+                    "example": "ANY"
+                },
+                "conditions": {
+                    "$ref": "#/definitions/RuleConditions"
+                },
+                "enabled": {
+                    "type": "boolean",
+                    "example": true
+                },
+                "id": {
+                    "type": "string",
+                    "example": "0193a5c2-7d4e-7b1a-9f3c-2b8e4d6a1c21"
+                },
+                "name": {
+                    "type": "string",
+                    "example": "Uber rides for Luiza"
+                },
+                "priority": {
+                    "description": "Priority: a lower number wins when two rules give the same tag; ties go to the older rule.",
+                    "type": "integer",
+                    "example": 0
                 }
             }
         },
@@ -4195,6 +5549,63 @@ const docTemplatev1 = `{
                 },
                 "recurrence": {
                     "$ref": "#/definitions/Recurrence"
+                }
+            }
+        },
+        "UpdateTagRequest": {
+            "type": "object",
+            "properties": {
+                "color": {
+                    "type": "string",
+                    "example": "#1a2b3c"
+                },
+                "isPerson": {
+                    "type": "boolean",
+                    "example": true
+                },
+                "name": {
+                    "type": "string",
+                    "maxLength": 50,
+                    "example": "Luiza"
+                }
+            }
+        },
+        "UpdateTagRuleRequest": {
+            "type": "object",
+            "properties": {
+                "actions": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/TagRef"
+                    }
+                },
+                "appliesTo": {
+                    "type": "string",
+                    "enum": [
+                        "EXPENSE",
+                        "RECURRING_EXPENSE",
+                        "INCOME",
+                        "ANY"
+                    ],
+                    "example": "ANY"
+                },
+                "conditions": {
+                    "$ref": "#/definitions/RuleConditions"
+                },
+                "enabled": {
+                    "type": "boolean",
+                    "example": true
+                },
+                "name": {
+                    "type": "string",
+                    "maxLength": 100,
+                    "example": "Uber rides for Luiza"
+                },
+                "priority": {
+                    "description": "Priority orders the rules: a lower number wins when two rules give the same tag; ties go to the older rule.",
+                    "type": "integer",
+                    "minimum": 0,
+                    "example": 0
                 }
             }
         },

@@ -117,3 +117,65 @@ func TestListingsArePaginated(t *testing.T) {
 		}
 	}
 }
+
+func TestExpenseTags(t *testing.T) {
+	srv := ts.NewServer(t, ts.ServerOptions{})
+	token := ts.RegisterAndLogin(t, srv)
+	lu := ts.MustCall(t, srv, http.StatusCreated, http.MethodPost, "/api/v1/tags", token, `{"name":"Luiza","isPerson":true}`)["id"].(string)
+	food := ts.MustCall(t, srv, http.StatusCreated, http.MethodPost, "/api/v1/tags", token, `{"name":"Food"}`)["id"].(string)
+	ts.MustCall(t, srv, http.StatusCreated, http.MethodPost, "/api/v1/tag-rules", token,
+		`{"name":"market","appliesTo":"EXPENSE","conditions":{"description":{"op":"CONTAINS","value":"market"}},"actions":[{"tagId":"`+food+`"}]}`)
+
+	e := ts.MustCall(t, srv, http.StatusCreated, http.MethodPost, "/api/v1/expenses", token,
+		`{"description":"Market","amount":"100.00","method":"CASH","date":"2026-10-02"}`)
+	tags := e["tags"].([]any)
+	if len(tags) != 1 || tags[0].(map[string]any)["source"] != "RULE" {
+		t.Errorf("the rule must tag the new expense: %v", e["tags"])
+	}
+	other := ts.MustCall(t, srv, http.StatusCreated, http.MethodPost, "/api/v1/expenses", token,
+		`{"description":"Rent","amount":"10.00","method":"CASH","date":"2026-10-02"}`)
+	if got := other["tags"]; got == nil || len(got.([]any)) != 0 {
+		t.Errorf("tags must be [] when there are none: %v", got)
+	}
+
+	path := "/api/v1/expenses/" + e["id"].(string) + "/tags"
+	set := ts.MustCall(t, srv, http.StatusOK, http.MethodPut, path, token,
+		`{"tags":[{"tagId":"`+lu+`","share":{"percent":"50"}}]}`)
+	if tags := set["tags"].([]any); len(tags) != 1 || tags[0].(map[string]any)["share"].(map[string]any)["percent"] != "50.00" {
+		t.Errorf("set = %v", set["tags"])
+	}
+	if status, _ := ts.Call(t, srv, http.MethodPut, path, token, `{"tags":[{"tagId":"`+food+`","share":{"percent":"50"}}]}`); status != http.StatusUnprocessableEntity {
+		t.Errorf("a share on a normal tag = %d, want 422", status)
+	}
+	if status, _ := ts.Call(t, srv, http.MethodPut, path, token, `{}`); status != http.StatusUnprocessableEntity {
+		t.Errorf("missing tags = %d, want 422", status)
+	}
+	if status, _ := ts.Call(t, srv, http.MethodPut, "/api/v1/expenses/not-a-uuid/tags", token, `{"tags":[]}`); status != http.StatusNotFound {
+		t.Errorf("malformed ID = %d, want 404", status)
+	}
+
+	if _, list := ts.CallList(t, srv, http.MethodGet, "/api/v1/expenses?tags="+lu, token, ""); len(list) != 1 {
+		t.Errorf("filter by tag = %v", list)
+	}
+	if _, list := ts.CallList(t, srv, http.MethodGet, "/api/v1/expenses?tags="+lu+","+food+"&tagMatch=all", token, ""); len(list) != 0 {
+		t.Errorf("filter all = %v", list)
+	}
+	if _, list := ts.CallList(t, srv, http.MethodGet, "/api/v1/expenses?tags="+lu+","+food+"&tagMatch=any", token, ""); len(list) != 1 {
+		t.Errorf("filter any = %v", list)
+	}
+	if status, _ := ts.Call(t, srv, http.MethodGet, "/api/v1/expenses?tags="+lu+"&tagMatch=bad", token, ""); status != http.StatusUnprocessableEntity {
+		t.Errorf("bad tagMatch = %d, want 422", status)
+	}
+	if status, _ := ts.Call(t, srv, http.MethodGet, "/api/v1/expenses?tags=nope", token, ""); status != http.StatusUnprocessableEntity {
+		t.Errorf("bad tag ID = %d, want 422", status)
+	}
+}
+
+func TestExpenseTagMatchIsCaseSensitive(t *testing.T) {
+	srv := ts.NewServer(t, ts.ServerOptions{})
+	token := ts.RegisterAndLogin(t, srv)
+	id := ts.MustCall(t, srv, http.StatusCreated, http.MethodPost, "/api/v1/tags", token, `{"name":"A"}`)["id"].(string)
+	if status, _ := ts.Call(t, srv, http.MethodGet, "/api/v1/expenses?tags="+id+"&tagMatch=ANY", token, ""); status != http.StatusUnprocessableEntity {
+		t.Errorf("tagMatch=ANY = %d, want 422", status)
+	}
+}

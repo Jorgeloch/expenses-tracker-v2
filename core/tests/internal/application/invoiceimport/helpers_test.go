@@ -9,6 +9,7 @@ import (
 	"github.com/jorgeloch/expreses_tracker/core/internal/application/actor"
 	ii "github.com/jorgeloch/expreses_tracker/core/internal/application/invoiceimport"
 	"github.com/jorgeloch/expreses_tracker/core/internal/application/invoiceimport/dto"
+	"github.com/jorgeloch/expreses_tracker/core/internal/application/tagging"
 	"github.com/jorgeloch/expreses_tracker/core/internal/domain/entity"
 	vo "github.com/jorgeloch/expreses_tracker/core/internal/domain/valueobject"
 	ts "github.com/jorgeloch/expreses_tracker/core/tests/internal/testsupport"
@@ -16,6 +17,7 @@ import (
 
 type fixture struct {
 	repos   *ts.Repositories
+	tagger  tagging.Tagger
 	kit     *ts.ImportKit
 	upload  ii.UploadInvoice
 	list    ii.ListInvoiceImports
@@ -27,9 +29,11 @@ type fixture struct {
 func newFixture(t *testing.T) fixture {
 	r := ts.NewRepositories()
 	k := ts.NewImportKit(t)
+	tagger := ts.NewTagger(r)
 	return fixture{
-		repos: r,
-		kit:   k,
+		repos:  r,
+		tagger: tagger,
+		kit:    k,
 		upload: ii.UploadInvoice{
 			Accounts: r.BankAccounts, Imports: r.InvoiceImports, Files: k.Files, Queue: k.Queue, Hub: k.Hub,
 			Clock: ts.FixedClock(2026, time.December, 8), MaxBytes: 1 << 10,
@@ -40,9 +44,9 @@ func newFixture(t *testing.T) fixture {
 			},
 		},
 		list:    ii.ListInvoiceImports{Imports: r.InvoiceImports},
-		get:     ii.GetInvoiceImport{Imports: r.InvoiceImports},
+		get:     ii.GetInvoiceImport{Imports: r.InvoiceImports, Tagger: tagger},
 		watch:   ii.WatchInvoiceImport{Imports: r.InvoiceImports, Hub: k.Hub},
-		confirm: ii.ConfirmInvoiceImport{Imports: r.InvoiceImports, Accounts: r.BankAccounts, Cards: r.Cards, Expenses: r.Expenses, Hub: k.Hub, Tx: r.Tx},
+		confirm: ii.ConfirmInvoiceImport{Imports: r.InvoiceImports, Accounts: r.BankAccounts, Cards: r.Cards, Expenses: r.Expenses, Tagger: tagger, Hub: k.Hub, Tx: r.Tx},
 	}
 }
 
@@ -91,4 +95,44 @@ func (f fixture) process(t *testing.T, ctx context.Context, accountID string) dt
 		t.Fatal(err)
 	}
 	return out
+}
+
+// tag stores a tag for the context's user.
+func (f fixture) tag(t *testing.T, ctx context.Context, name string, person bool) entity.Tag {
+	t.Helper()
+	user, _ := actor.From(ctx)
+	tag, err := entity.NewTag(user, name, "", person)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := f.repos.Tags.Create(ctx, tag); err != nil {
+		t.Fatal(err)
+	}
+	return tag
+}
+
+// rule stores an enabled rule giving the tag (with an optional share) to descriptions
+// containing text; withCard restricts it to the card (and its account).
+func (f fixture) rule(t *testing.T, ctx context.Context, text string, tag entity.Tag, share *vo.Share, withCard *entity.Card) entity.TagRule {
+	t.Helper()
+	user, _ := actor.From(ctx)
+	cond, err := vo.NewDescriptionCondition("CONTAINS", text)
+	if err != nil {
+		t.Fatal(err)
+	}
+	conditions := entity.RuleConditions{Description: &cond}
+	if withCard != nil {
+		conditions.CardID, conditions.BankAccountID = &withCard.ID, &withCard.BankAccountID
+	}
+	name := "rule " + text
+	r, err := entity.NewTagRule(user, entity.TagRuleDetails{
+		Name: &name, Conditions: &conditions, Actions: &[]entity.RuleAction{{TagID: tag.ID, Share: share}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := f.repos.TagRules.Create(ctx, r); err != nil {
+		t.Fatal(err)
+	}
+	return r
 }

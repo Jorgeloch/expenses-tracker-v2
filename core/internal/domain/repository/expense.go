@@ -20,6 +20,8 @@ type ExpenseFilter struct {
 	// From and To bound the purchase date, both included.
 	From, To      *time.Time
 	BankAccountID *valueobject.ID
+	// Tags keeps the expenses with the selected tags.
+	Tags *TagSelection
 }
 
 // IExpenseRepository persists one-off expenses together with their installments.

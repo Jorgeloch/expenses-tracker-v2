@@ -7,6 +7,7 @@ package v1
 
 import (
 	"github.com/gin-gonic/gin"
+	"github.com/jorgeloch/expreses_tracker/core/internal/application"
 	"github.com/jorgeloch/expreses_tracker/core/internal/application/bank"
 	"github.com/jorgeloch/expreses_tracker/core/internal/application/bankaccount"
 	"github.com/jorgeloch/expreses_tracker/core/internal/application/card"
@@ -28,11 +29,13 @@ const BasePath = "/api/v1"
 
 // Deps are the use cases and services the v1 routes need.
 type Deps struct {
-	RegisterUser user.RegisterUser
-	LoginUser    user.LoginUser
-	GetMe        user.GetMe
-	UpdateMe     user.UpdateMe
-	DeleteMe     user.DeleteMe
+	RegisterUser   user.RegisterUser
+	LoginUser      user.LoginUser
+	RefreshSession user.RefreshSession
+	LogoutUser     user.LogoutUser
+	GetMe          user.GetMe
+	UpdateMe       user.UpdateMe
+	DeleteMe       user.DeleteMe
 	// CheckActiveUser makes a deleted account's token useless on every authenticated route.
 	CheckActiveUser user.CheckActiveUser
 
@@ -103,19 +106,27 @@ type Deps struct {
 	ListReceivableLines receivable.ListReceivableLines
 	GetTagReport        report.GetTagReport
 
+	// The limiters of the per-IP rate limits of login, register and refresh (nil = none).
+	LoginIPLimiter, RegisterIPLimiter, RefreshIPLimiter application.AttemptLimiter
+
 	Tokens shared.TokenVerifier
 }
 
-// Mount registers every v1 route under BasePath. Every route except register and login
-// needs a bearer token of an account that still exists.
+// Mount registers every v1 route under BasePath. Every route except register, login, refresh
+// and logout needs a bearer token of an account that still exists.
 func Mount(r gin.IRouter, deps Deps) {
-	v1 := r.Group(BasePath)
+	root := r.Group(BasePath)
+	// Every JSON route refuses oversized and non-JSON bodies before anything else (ADR 0032).
+	// The invoice upload is multipart with its own size limit, so it is mounted apart.
+	v1 := root.Group("", shared.LimitBody(shared.MaxJSONBodyBytes), shared.RequireJSON())
 
 	users := NewUserController(deps)
-	v1.POST("/auth/register", users.Register)
-	v1.POST("/auth/login", users.Login)
+	v1.POST("/auth/register", shared.RateLimitByIP(deps.RegisterIPLimiter, "register"), users.Register)
+	v1.POST("/auth/login", shared.RateLimitByIP(deps.LoginIPLimiter, "login"), users.Login)
+	v1.POST("/auth/refresh", shared.RateLimitByIP(deps.RefreshIPLimiter, "refresh"), users.Refresh)
+	v1.POST("/auth/logout", users.Logout)
 
-	authed := v1.Group("", shared.RequireAuth(deps.Tokens), shared.RequireActiveUser(deps.CheckActiveUser))
+	authed := v1.Group("", requireSession(deps)...)
 	authed.GET("/me", users.GetMe)
 	authed.PATCH("/me", users.UpdateMe)
 	authed.DELETE("/me", users.DeleteMe)
@@ -162,7 +173,8 @@ func Mount(r gin.IRouter, deps Deps) {
 	mountSeries(authed.Group("/recurring-expenses"), NewRecurringExpenseController(deps))
 
 	imports := NewInvoiceImportController(deps)
-	authed.POST("/bank-accounts/:id/invoices", imports.Upload)
+	uploads := root.Group("", requireSession(deps)...)
+	uploads.POST("/bank-accounts/:id/invoices", imports.Upload)
 	authed.GET("/imports", imports.List)
 	authed.GET("/imports/:id", imports.Get)
 	authed.GET("/imports/:id/events", imports.Events)
@@ -177,6 +189,12 @@ func Mount(r gin.IRouter, deps Deps) {
 	authed.GET("/receivables/:tagId", receivables.Lines)
 
 	authed.GET("/reports/tags", NewReportController(deps).Tags)
+}
+
+// requireSession is the authentication of every protected route: a valid bearer token of an
+// account that still exists.
+func requireSession(deps Deps) []gin.HandlerFunc {
+	return []gin.HandlerFunc{shared.RequireAuth(deps.Tokens), shared.RequireActiveUser(deps.CheckActiveUser)}
 }
 
 // seriesController is what incomes and recurring expenses have in common.

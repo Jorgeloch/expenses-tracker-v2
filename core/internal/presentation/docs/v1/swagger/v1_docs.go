@@ -17,7 +17,7 @@ const docTemplatev1 = `{
     "paths": {
         "/auth/login": {
             "post": {
-                "description": "Returns an access token. A wrong password and an unknown email give the same 401.",
+                "description": "Returns a session: a short-lived access token and a refresh token. A wrong password and an unknown email give the same 401. Limited per client IP and, for failed attempts, per email.",
                 "consumes": [
                     "application/json"
                 ],
@@ -69,13 +69,153 @@ const docTemplatev1 = `{
                         "schema": {
                             "$ref": "#/definitions/Error"
                         }
+                    },
+                    "413": {
+                        "description": "Body over 1 MiB",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    },
+                    "415": {
+                        "description": "Body is not application/json",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    },
+                    "429": {
+                        "description": "Too many attempts from this address or for this email; see the Retry-After header (whole seconds)",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    }
+                }
+            }
+        },
+        "/auth/logout": {
+            "post": {
+                "description": "Revokes the whole session (every refresh token of that login) the refresh token belongs to. An unknown or already revoked token also answers 204. The access token keeps working until it expires.",
+                "consumes": [
+                    "application/json"
+                ],
+                "tags": [
+                    "auth"
+                ],
+                "summary": "Log out",
+                "parameters": [
+                    {
+                        "description": "Refresh token",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/LogoutRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No Content"
+                    },
+                    "400": {
+                        "description": "Malformed JSON or missing refreshToken",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    },
+                    "413": {
+                        "description": "Body over 1 MiB",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    },
+                    "415": {
+                        "description": "Body is not application/json",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    }
+                }
+            }
+        },
+        "/auth/refresh": {
+            "post": {
+                "description": "Exchanges a refresh token for a new access token and a new refresh token; the presented one can't be used again. Presenting a token that was already used or revoked ends the whole session (every token of that login) and answers 401. An unknown, expired, used, revoked token and a deleted account all give the same 401. Limited per client IP.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "auth"
+                ],
+                "summary": "Refresh the session",
+                "parameters": [
+                    {
+                        "description": "Refresh token",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/RefreshRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/RefreshResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "400": {
+                        "description": "Malformed JSON or missing refreshToken",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    },
+                    "401": {
+                        "description": "Invalid, expired, used or revoked refresh token, or the account was deleted",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    },
+                    "413": {
+                        "description": "Body over 1 MiB",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    },
+                    "415": {
+                        "description": "Body is not application/json",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests from this address; see the Retry-After header (whole seconds)",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
                     }
                 }
             }
         },
         "/auth/register": {
             "post": {
-                "description": "Creates an account and returns an access token.",
+                "description": "Creates an account and returns a session: a short-lived access token and a refresh token. Limited per client IP.",
                 "consumes": [
                     "application/json"
                 ],
@@ -128,8 +268,26 @@ const docTemplatev1 = `{
                             "$ref": "#/definitions/Error"
                         }
                     },
+                    "413": {
+                        "description": "Body over 1 MiB",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    },
+                    "415": {
+                        "description": "Body is not application/json",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    },
                     "422": {
                         "description": "Invalid name, email or password",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    },
+                    "429": {
+                        "description": "Too many registrations from this address; see the Retry-After header (whole seconds)",
                         "schema": {
                             "$ref": "#/definitions/Error"
                         }
@@ -265,6 +423,18 @@ const docTemplatev1 = `{
                     },
                     "401": {
                         "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    },
+                    "413": {
+                        "description": "Body over 1 MiB",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    },
+                    "415": {
+                        "description": "Body is not application/json",
                         "schema": {
                             "$ref": "#/definitions/Error"
                         }
@@ -450,6 +620,18 @@ const docTemplatev1 = `{
                             "$ref": "#/definitions/Error"
                         }
                     },
+                    "413": {
+                        "description": "Body over 1 MiB",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    },
+                    "415": {
+                        "description": "Body is not application/json",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    },
                     "422": {
                         "description": "Unprocessable Entity",
                         "schema": {
@@ -618,6 +800,18 @@ const docTemplatev1 = `{
                     },
                     "409": {
                         "description": "The account already has a card with these last digits",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    },
+                    "413": {
+                        "description": "Body over 1 MiB",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    },
+                    "415": {
+                        "description": "Body is not application/json",
                         "schema": {
                             "$ref": "#/definitions/Error"
                         }
@@ -912,6 +1106,18 @@ const docTemplatev1 = `{
                             "$ref": "#/definitions/Error"
                         }
                     },
+                    "413": {
+                        "description": "Body over 1 MiB",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    },
+                    "415": {
+                        "description": "Body is not application/json",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    },
                     "422": {
                         "description": "Unprocessable Entity",
                         "schema": {
@@ -1101,6 +1307,18 @@ const docTemplatev1 = `{
                             "$ref": "#/definitions/Error"
                         }
                     },
+                    "413": {
+                        "description": "Body over 1 MiB",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    },
+                    "415": {
+                        "description": "Body is not application/json",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    },
                     "422": {
                         "description": "Unprocessable Entity",
                         "schema": {
@@ -1273,6 +1491,18 @@ const docTemplatev1 = `{
                     },
                     "404": {
                         "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    },
+                    "413": {
+                        "description": "Body over 1 MiB",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    },
+                    "415": {
+                        "description": "Body is not application/json",
                         "schema": {
                             "$ref": "#/definitions/Error"
                         }
@@ -1492,6 +1722,18 @@ const docTemplatev1 = `{
                     },
                     "409": {
                         "description": "Not CONCLUDED, or already confirmed",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    },
+                    "413": {
+                        "description": "Body over 1 MiB",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    },
+                    "415": {
+                        "description": "Body is not application/json",
                         "schema": {
                             "$ref": "#/definitions/Error"
                         }
@@ -1722,6 +1964,18 @@ const docTemplatev1 = `{
                             "$ref": "#/definitions/Error"
                         }
                     },
+                    "413": {
+                        "description": "Body over 1 MiB",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    },
+                    "415": {
+                        "description": "Body is not application/json",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    },
                     "422": {
                         "description": "Unprocessable Entity",
                         "schema": {
@@ -1903,6 +2157,18 @@ const docTemplatev1 = `{
                             "$ref": "#/definitions/Error"
                         }
                     },
+                    "413": {
+                        "description": "Body over 1 MiB",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    },
+                    "415": {
+                        "description": "Body is not application/json",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    },
                     "422": {
                         "description": "Unprocessable Entity",
                         "schema": {
@@ -1970,6 +2236,18 @@ const docTemplatev1 = `{
                     },
                     "404": {
                         "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    },
+                    "413": {
+                        "description": "Body over 1 MiB",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    },
+                    "415": {
+                        "description": "Body is not application/json",
                         "schema": {
                             "$ref": "#/definitions/Error"
                         }
@@ -2187,6 +2465,18 @@ const docTemplatev1 = `{
                             "$ref": "#/definitions/Error"
                         }
                     },
+                    "413": {
+                        "description": "Body over 1 MiB",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    },
+                    "415": {
+                        "description": "Body is not application/json",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    },
                     "422": {
                         "description": "Unprocessable Entity",
                         "schema": {
@@ -2269,6 +2559,18 @@ const docTemplatev1 = `{
                             "$ref": "#/definitions/Error"
                         }
                     },
+                    "413": {
+                        "description": "Body over 1 MiB",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    },
+                    "415": {
+                        "description": "Body is not application/json",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    },
                     "422": {
                         "description": "Unknown tag, duplicate, or a share that does not fit",
                         "schema": {
@@ -2325,7 +2627,7 @@ const docTemplatev1 = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "LGPD right to erasure: erases the account. The name, email and password are anonymized, every record (bank accounts, cards, expenses, incomes, recurring expenses, tags, rules, imports) is soft-deleted with its text scrubbed, and the token stops working on every route. Nothing can be recovered. The email can be registered again.",
+                "description": "LGPD right to erasure: erases the account and ends every session (refresh tokens included). The name, email and password are anonymized, every record (bank accounts, cards, expenses, incomes, recurring expenses, tags, rules, imports) is soft-deleted with its text scrubbed, and the token stops working on every route. Nothing can be recovered. The email can be registered again.",
                 "tags": [
                     "me"
                 ],
@@ -2397,6 +2699,18 @@ const docTemplatev1 = `{
                     },
                     "401": {
                         "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    },
+                    "413": {
+                        "description": "Body over 1 MiB",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    },
+                    "415": {
+                        "description": "Body is not application/json",
                         "schema": {
                             "$ref": "#/definitions/Error"
                         }
@@ -2915,6 +3229,18 @@ const docTemplatev1 = `{
                             "$ref": "#/definitions/Error"
                         }
                     },
+                    "413": {
+                        "description": "Body over 1 MiB",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    },
+                    "415": {
+                        "description": "Body is not application/json",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    },
                     "422": {
                         "description": "Unprocessable Entity",
                         "schema": {
@@ -3096,6 +3422,18 @@ const docTemplatev1 = `{
                             "$ref": "#/definitions/Error"
                         }
                     },
+                    "413": {
+                        "description": "Body over 1 MiB",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    },
+                    "415": {
+                        "description": "Body is not application/json",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    },
                     "422": {
                         "description": "Unprocessable Entity",
                         "schema": {
@@ -3163,6 +3501,18 @@ const docTemplatev1 = `{
                     },
                     "404": {
                         "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    },
+                    "413": {
+                        "description": "Body over 1 MiB",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    },
+                    "415": {
+                        "description": "Body is not application/json",
                         "schema": {
                             "$ref": "#/definitions/Error"
                         }
@@ -3380,6 +3730,18 @@ const docTemplatev1 = `{
                             "$ref": "#/definitions/Error"
                         }
                     },
+                    "413": {
+                        "description": "Body over 1 MiB",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    },
+                    "415": {
+                        "description": "Body is not application/json",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    },
                     "422": {
                         "description": "Unprocessable Entity",
                         "schema": {
@@ -3458,6 +3820,18 @@ const docTemplatev1 = `{
                     },
                     "404": {
                         "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    },
+                    "413": {
+                        "description": "Body over 1 MiB",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    },
+                    "415": {
+                        "description": "Body is not application/json",
                         "schema": {
                             "$ref": "#/definitions/Error"
                         }
@@ -3702,6 +4076,18 @@ const docTemplatev1 = `{
                             "$ref": "#/definitions/Error"
                         }
                     },
+                    "413": {
+                        "description": "Body over 1 MiB",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    },
+                    "415": {
+                        "description": "Body is not application/json",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    },
                     "422": {
                         "description": "Unprocessable Entity",
                         "schema": {
@@ -3767,6 +4153,18 @@ const docTemplatev1 = `{
                     },
                     "401": {
                         "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    },
+                    "413": {
+                        "description": "Body over 1 MiB",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    },
+                    "415": {
+                        "description": "Body is not application/json",
                         "schema": {
                             "$ref": "#/definitions/Error"
                         }
@@ -3945,6 +4343,18 @@ const docTemplatev1 = `{
                             "$ref": "#/definitions/Error"
                         }
                     },
+                    "413": {
+                        "description": "Body over 1 MiB",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    },
+                    "415": {
+                        "description": "Body is not application/json",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    },
                     "422": {
                         "description": "Unprocessable Entity",
                         "schema": {
@@ -4103,6 +4513,18 @@ const docTemplatev1 = `{
                     },
                     "409": {
                         "description": "The name is already taken",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    },
+                    "413": {
+                        "description": "Body over 1 MiB",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    },
+                    "415": {
+                        "description": "Body is not application/json",
                         "schema": {
                             "$ref": "#/definitions/Error"
                         }
@@ -4283,6 +4705,18 @@ const docTemplatev1 = `{
                     },
                     "409": {
                         "description": "The name is taken, or shares still use the tag",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    },
+                    "413": {
+                        "description": "Body over 1 MiB",
+                        "schema": {
+                            "$ref": "#/definitions/Error"
+                        }
+                    },
+                    "415": {
+                        "description": "Body is not application/json",
                         "schema": {
                             "$ref": "#/definitions/Error"
                         }
@@ -4720,7 +5154,7 @@ const docTemplatev1 = `{
             "type": "object",
             "properties": {
                 "code": {
-                    "description": "One of: bad_request, validation_error, unauthorized, not_found, method_not_allowed,\nconflict, unavailable, internal_error.",
+                    "description": "One of: bad_request, validation_error, unauthorized, not_found, method_not_allowed,\nconflict, payload_too_large, unsupported_media_type, too_many_requests, unavailable,\ninternal_error.",
                     "type": "string",
                     "example": "validation_error"
                 }
@@ -5196,12 +5630,40 @@ const docTemplatev1 = `{
         "LoginResponse": {
             "type": "object",
             "properties": {
+                "expiresAt": {
+                    "description": "ExpiresAt is when the access token stops working (RFC 3339, UTC).",
+                    "type": "string",
+                    "example": "2026-12-09T14:15:00Z"
+                },
+                "refreshExpiresAt": {
+                    "description": "RefreshExpiresAt is when the refresh token stops working (RFC 3339, UTC).",
+                    "type": "string",
+                    "example": "2026-12-10T14:00:00Z"
+                },
+                "refreshToken": {
+                    "description": "RefreshToken is exchanged once for a new session at POST /auth/refresh.",
+                    "type": "string",
+                    "example": "q1w2e3r4t5y6u7i8o9p0a1s2d3f4g5h6j7k8l9z0x1c"
+                },
                 "token": {
+                    "description": "Token is the access token, sent as \"Authorization: Bearer \u003ctoken\u003e\".",
                     "type": "string",
                     "example": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
                 },
                 "user": {
                     "$ref": "#/definitions/User"
+                }
+            }
+        },
+        "LogoutRequest": {
+            "type": "object",
+            "required": [
+                "refreshToken"
+            ],
+            "properties": {
+                "refreshToken": {
+                    "type": "string",
+                    "example": "q1w2e3r4t5y6u7i8o9p0a1s2d3f4g5h6j7k8l9z0x1c"
                 }
             }
         },
@@ -5632,6 +6094,43 @@ const docTemplatev1 = `{
                 }
             }
         },
+        "RefreshRequest": {
+            "type": "object",
+            "required": [
+                "refreshToken"
+            ],
+            "properties": {
+                "refreshToken": {
+                    "type": "string",
+                    "example": "q1w2e3r4t5y6u7i8o9p0a1s2d3f4g5h6j7k8l9z0x1c"
+                }
+            }
+        },
+        "RefreshResponse": {
+            "type": "object",
+            "properties": {
+                "expiresAt": {
+                    "description": "ExpiresAt is when the access token stops working (RFC 3339, UTC).",
+                    "type": "string",
+                    "example": "2026-12-09T14:30:00Z"
+                },
+                "refreshExpiresAt": {
+                    "description": "RefreshExpiresAt is when the new refresh token stops working (RFC 3339, UTC).",
+                    "type": "string",
+                    "example": "2026-12-10T14:15:00Z"
+                },
+                "refreshToken": {
+                    "description": "RefreshToken replaces the presented one.",
+                    "type": "string",
+                    "example": "z0x1c2v3b4n5m6a7s8d9f0g1h2j3k4l5q6w7e8r9t0y1"
+                },
+                "token": {
+                    "description": "Token is the access token, sent as \"Authorization: Bearer \u003ctoken\u003e\".",
+                    "type": "string",
+                    "example": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+                }
+            }
+        },
         "RegisterRequest": {
             "type": "object",
             "required": [
@@ -5659,7 +6158,23 @@ const docTemplatev1 = `{
         "RegisterResponse": {
             "type": "object",
             "properties": {
+                "expiresAt": {
+                    "description": "ExpiresAt is when the access token stops working (RFC 3339, UTC).",
+                    "type": "string",
+                    "example": "2026-12-09T14:15:00Z"
+                },
+                "refreshExpiresAt": {
+                    "description": "RefreshExpiresAt is when the refresh token stops working (RFC 3339, UTC).",
+                    "type": "string",
+                    "example": "2026-12-10T14:00:00Z"
+                },
+                "refreshToken": {
+                    "description": "RefreshToken is exchanged once for a new session at POST /auth/refresh.",
+                    "type": "string",
+                    "example": "q1w2e3r4t5y6u7i8o9p0a1s2d3f4g5h6j7k8l9z0x1c"
+                },
                 "token": {
+                    "description": "Token is the access token, sent as \"Authorization: Bearer \u003ctoken\u003e\".",
                     "type": "string",
                     "example": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
                 },

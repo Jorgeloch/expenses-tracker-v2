@@ -18,6 +18,8 @@ type IncomeController interface {
 	//	@Failure		400		{object}	shared.ErrorResponse	"Malformed JSON"
 	//	@Failure		401		{object}	shared.ErrorResponse
 	//	@Failure		422		{object}	shared.ErrorResponse
+	//	@Failure		413	{object}	shared.ErrorResponse	"Body over 1 MiB"
+	//	@Failure		415	{object}	shared.ErrorResponse	"Body is not application/json"
 	//	@Router			/incomes [post]
 	Create(c *gin.Context)
 
@@ -84,6 +86,8 @@ type IncomeController interface {
 	//	@Failure		401		{object}	shared.ErrorResponse
 	//	@Failure		404		{object}	shared.ErrorResponse
 	//	@Failure		422		{object}	shared.ErrorResponse
+	//	@Failure		413	{object}	shared.ErrorResponse	"Body over 1 MiB"
+	//	@Failure		415	{object}	shared.ErrorResponse	"Body is not application/json"
 	//	@Router			/incomes/{id} [patch]
 	Update(c *gin.Context)
 
@@ -101,6 +105,8 @@ type IncomeController interface {
 	//	@Failure	401		{object}	shared.ErrorResponse
 	//	@Failure	404		{object}	shared.ErrorResponse
 	//	@Failure	422		{object}	shared.ErrorResponse
+	//	@Failure		413	{object}	shared.ErrorResponse	"Body over 1 MiB"
+	//	@Failure		415	{object}	shared.ErrorResponse	"Body is not application/json"
 	//	@Router		/incomes/{id}/stop [post]
 	Stop(c *gin.Context)
 
@@ -130,6 +136,8 @@ type IncomeController interface {
 	//	@Failure	401	{object}	shared.ErrorResponse
 	//	@Failure	404	{object}	shared.ErrorResponse
 	//	@Failure	422	{object}	shared.ErrorResponse	"Not an occurrence, or invalid override"
+	//	@Failure		413	{object}	shared.ErrorResponse	"Body over 1 MiB"
+	//	@Failure		415	{object}	shared.ErrorResponse	"Body is not application/json"
 	//	@Router		/incomes/{id}/occurrences/{date} [put]
 	SetOccurrence(c *gin.Context)
 
@@ -161,6 +169,8 @@ type IncomeController interface {
 	//	@Failure		401		{object}	shared.ErrorResponse
 	//	@Failure		404		{object}	shared.ErrorResponse
 	//	@Failure		422		{object}	shared.ErrorResponse	"Unknown tag, duplicate, or a share that does not fit"
+	//	@Failure		413	{object}	shared.ErrorResponse	"Body over 1 MiB"
+	//	@Failure		415	{object}	shared.ErrorResponse	"Body is not application/json"
 	//	@Router			/incomes/{id}/tags [put]
 	SetTags(c *gin.Context)
 }

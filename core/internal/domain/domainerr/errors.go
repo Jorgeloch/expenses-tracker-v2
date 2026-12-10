@@ -8,6 +8,7 @@ package domainerr
 import (
 	"errors"
 	"fmt"
+	"time"
 )
 
 var (
@@ -28,3 +29,26 @@ var (
 func Validation(format string, args ...any) error {
 	return fmt.Errorf("%w: %s", ErrValidation, fmt.Sprintf(format, args...))
 }
+
+// ErrTooManyRequests means the caller exceeded a rate limit and may retry later (HTTP 429).
+// Build it with TooManyRequests, which also says how long to wait.
+var ErrTooManyRequests = errors.New("too many requests")
+
+// TooManyRequestsError is an ErrTooManyRequests that carries the wait.
+type TooManyRequestsError struct {
+	// RetryAfter is how long until the limit lets the caller try again.
+	RetryAfter time.Duration
+}
+
+// TooManyRequests builds the error of an exceeded rate limit.
+func TooManyRequests(retryAfter time.Duration) error {
+	return &TooManyRequestsError{RetryAfter: retryAfter}
+}
+
+// Error implements error.
+func (e *TooManyRequestsError) Error() string {
+	return fmt.Sprintf("%s: try again in %s", ErrTooManyRequests, e.RetryAfter.Round(time.Second))
+}
+
+// Is makes errors.Is(err, ErrTooManyRequests) true.
+func (e *TooManyRequestsError) Is(target error) bool { return target == ErrTooManyRequests }

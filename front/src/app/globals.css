@@ -1,0 +1,56 @@
+@import 'tailwindcss';
+@import '@heroui/styles';
+
+/*
+ * An explicit theme choice must beat the OS preference. HeroUI's own `dark` variant also fires
+ * from `prefers-color-scheme: dark` whenever the element is not `.dark`, so choosing "Claro"
+ * (next-themes writes class="light") on a dark OS stayed dark. next-themes already resolves
+ * "Sistema" into a `light`/`dark` class, so the variant only needs the class.
+ */
+@custom-variant dark (&:where(.dark, .dark *, [data-theme='dark'], [data-theme='dark'] *));
+
+/* Native controls, scrollbars and form widgets follow the chosen theme. */
+html.light {
+  color-scheme: light;
+}
+html.dark {
+  color-scheme: dark;
+}
+
+/* Reduced motion: no transitions or animations (WCAG 2.3.3, ADR 0030). */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/*
+ * Contrast (WCAG 1.4.3, ADR 0030). HeroUI's defaults fail axe's 4.5:1 check on some surfaces, so
+ * these tokens keep HeroUI's hue and chroma and only change lightness (measured against the
+ * surfaces the app uses: white / #f5f5f5 in light, #060607 / #18181b in dark).
+ */
+:root,
+[data-theme='light'] {
+  /* muted text: default L 0.5517 was too light on #f5f5f5 -> L 0.45 gives 7.5:1 (white), 6.8:1 (#f5f5f5) */
+  --muted: oklch(0.45 0.0138 285.94);
+  /* accent (primary button, current nav item): white on the default L 0.6204 measured 3.58:1 -> L 0.52 gives 5.5:1 (white), 5.1:1 (#f5f5f5) */
+  --accent: oklch(0.52 0.195 253.83);
+  --accent-foreground: oklch(0.99 0 0);
+  /* danger text (field errors): default L 0.6532 measured 3.3-3.6:1 -> L 0.5 gives 6.2:1 (white), 5.7:1 (#f5f5f5) */
+  --danger: oklch(0.5 0.2328 25.74);
+}
+.dark,
+[data-theme='dark'] {
+  /* muted text: lighter for the dark surfaces -> 8.8:1 on #18181b */
+  --muted: oklch(0.78 0.0138 285.94);
+  /* accent text on dark: L 0.7 gives 7.3:1 on #060607 (default measured 3.56:1); the button text flips to a dark foreground */
+  --accent: oklch(0.7 0.195 253.83);
+  --accent-foreground: oklch(0.15 0 0);
+  /* danger text on dark: default L 0.594 measured 3.97:1 on #18181b -> L 0.72 gives 6.2:1 */
+  --danger: oklch(0.72 0.1967 24.63);
+}

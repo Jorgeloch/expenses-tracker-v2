@@ -30,6 +30,28 @@ Code against core's OpenAPI spec (`core/internal/presentation/docs/v1/swagger/`)
 stays a decimal string end to end (never a float); months are `YYYY-MM`. Never store tokens
 anywhere that would leak them.
 
+## Mobile first and accessible (required)
+- **Mobile first.** Design and build for a small phone screen (~360px) first, then enhance
+  for larger breakpoints with Tailwind's `sm:`/`md:`/`lg:` prefixes. No horizontal scrolling
+  on mobile, touch targets at least 44×44px, and navigation, tables and forms that work by
+  touch: for example, lists or cards instead of wide tables on small screens.
+- **Accessibility (WCAG 2.2 AA).**
+  - Semantic HTML and landmarks: one `h1` per page and an ordered heading structure.
+  - Every input has a visible label, and errors are linked to their fields and announced.
+  - Everything works by keyboard, with a visible focus ring, focus moved and restored on
+    dialogs and route changes, and no keyboard traps.
+  - Text contrast is at least 4.5:1 in every theme, and colour is never the only signal:
+    for example, a negative amount shows a sign, not just red.
+  - ARIA only when HTML can't express it; rely on HeroUI's built-in accessibility instead
+    of overriding it.
+  - Live regions for async updates such as the import progress, toasts and loading states.
+  - Respect `prefers-reduced-motion`, `lang` set on `<html>`, and money and dates read
+    sensibly by screen readers.
+- **Tested:** Playwright specs run at a mobile viewport (and a desktop one) and include an
+  automated accessibility check (axe) on every screen. Components are queried in tests by
+  role and accessible name (`getByRole`, `getByLabelText`), which also proves they are
+  accessible.
+
 ## How you work
 1. **Test first:** ViewModels and use cases with Vitest, components with Testing Library,
    each screen's flows with Playwright specs. Write the failing test, then the code.

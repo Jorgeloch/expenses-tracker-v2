@@ -4,6 +4,7 @@ package api
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"time"
 
@@ -15,6 +16,9 @@ import (
 	ginSwagger "github.com/swaggo/gin-swagger"
 )
 
+// apiPrefix is the path every API version lives under (/api/v1, /api/v2, …).
+const apiPrefix = "/api/"
+
 // Deps are what the router needs: one Deps per API version plus the system routes.
 type Deps struct {
 	V1 v1.Deps
@@ -24,16 +28,24 @@ type Deps struct {
 	// ServeDocs exposes the OpenAPI doc and Swagger UI of each version at
 	// /swagger/<version>/index.html.
 	ServeDocs bool
+	// TrustedProxies are the IPs and CIDRs whose X-Forwarded-For is believed when finding the
+	// client IP. Empty trusts no proxy: the TCP peer is the client (Gin's default would trust
+	// everyone and let clients pick their rate-limit bucket).
+	TrustedProxies []string
 }
 
-// NewRouter builds the Gin engine with every route.
+// NewRouter builds the Gin engine with every route. It fails on an invalid proxy address.
 //
 //	GET  /healthz
 //	GET  /swagger/v1/*any   (when Deps.ServeDocs)
 //	     /api/v1/...        (see v1.Mount)
-func NewRouter(deps Deps) *gin.Engine {
+func NewRouter(deps Deps) (*gin.Engine, error) {
 	r := gin.New()
-	r.Use(gin.Logger(), gin.Recovery())
+	// Always set, so the default of trusting every proxy never applies.
+	if err := r.SetTrustedProxies(deps.TrustedProxies); err != nil {
+		return nil, fmt.Errorf("trusted proxies: %w", err)
+	}
+	r.Use(gin.Logger(), gin.Recovery(), shared.SecurityHeaders(apiPrefix))
 	r.HandleMethodNotAllowed = true
 
 	r.GET("/healthz", health(deps.Health))
@@ -50,7 +62,7 @@ func NewRouter(deps Deps) *gin.Engine {
 	r.NoMethod(func(c *gin.Context) {
 		shared.WriteError(c, http.StatusMethodNotAllowed, "method_not_allowed", c.Request.Method+" is not allowed on "+c.Request.URL.Path)
 	})
-	return r
+	return r, nil
 }
 
 // health handles GET /healthz → 200 {"status":"ok"}, or 503 when a dependency is down.

@@ -2,8 +2,10 @@
 #
 #   docker compose up -d postgres
 #
-# Creates two databases: `expenses` (development) and `expenses_test` (integration tests,
-# emptied by every test run).
+# Creates three databases: `expenses` (development), `expenses_test` (integration tests,
+# emptied by every test run) and `expenses_e2e` (front-end Playwright runs against a real core).
+# Init scripts only run on a new volume; for an existing one create the e2e database once with:
+#   docker compose exec postgres createdb -U expenses expenses_e2e
 services:
   postgres:
     image: postgres:17

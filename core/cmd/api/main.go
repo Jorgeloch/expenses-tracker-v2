@@ -18,6 +18,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/jorgeloch/expreses_tracker/core/internal/application"
 	"github.com/jorgeloch/expreses_tracker/core/internal/application/invoiceimport"
 	"github.com/jorgeloch/expreses_tracker/core/internal/infrastructure/auth"
 	"github.com/jorgeloch/expreses_tracker/core/internal/infrastructure/config"
@@ -25,6 +26,7 @@ import (
 	"github.com/jorgeloch/expreses_tracker/core/internal/infrastructure/persistence"
 	"github.com/jorgeloch/expreses_tracker/core/internal/infrastructure/progress"
 	"github.com/jorgeloch/expreses_tracker/core/internal/infrastructure/queue"
+	"github.com/jorgeloch/expreses_tracker/core/internal/infrastructure/ratelimit"
 	"github.com/jorgeloch/expreses_tracker/core/internal/infrastructure/tempfiles"
 	"github.com/jorgeloch/expreses_tracker/core/internal/presentation/api"
 	v1 "github.com/jorgeloch/expreses_tracker/core/internal/presentation/api/v1"
@@ -154,17 +156,38 @@ func buildRouter(db *gorm.DB, cfg config.Config, imports v1.ImportServices) (htt
 		TagRules:          persistence.TagRuleRepository{DB: db},
 		TagAssignments:    persistence.TagAssignmentRepository{DB: db},
 		AccountData:       persistence.AccountDataRepository{DB: db},
+		RefreshTokens:     persistence.RefreshTokenRepository{DB: db},
 		Tx:                persistence.TxManager{DB: db},
 	}, v1.Services{
-		Hasher:    hasher,
-		Tokens:    auth.JWT{Secret: cfg.JWTSecret, TTL: cfg.JWTTTL},
+		Hasher:         hasher,
+		Tokens:         auth.JWT{Secret: cfg.JWTSecret, TTL: cfg.JWTTTL},
+		RefreshTokens:  auth.OpaqueTokens{},
+		AccessTTL:      cfg.JWTTTL,
+		RefreshIdleTTL: cfg.RefreshIdleTTL,
+		RefreshMaxTTL:  cfg.RefreshMaxTTL,
+		Limiters: v1.Limiters{
+			LoginIP:    limiter(cfg.RateLimits.LoginIP),
+			LoginEmail: limiter(cfg.RateLimits.LoginEmail),
+			RegisterIP: limiter(cfg.RateLimits.RegisterIP),
+			RefreshIP:  limiter(cfg.RateLimits.RefreshIP),
+		},
 		DummyHash: dummyHash,
 		Imports:   imports,
 	})
 
 	return api.NewRouter(api.Deps{
-		V1:        deps,
-		Health:    func(ctx context.Context) error { return persistence.Ping(ctx, db) },
-		ServeDocs: cfg.DocsEnabled,
-	}), nil
+		V1:             deps,
+		Health:         func(ctx context.Context) error { return persistence.Ping(ctx, db) },
+		ServeDocs:      cfg.DocsEnabled,
+		TrustedProxies: cfg.TrustedProxies,
+	})
+}
+
+// limiter builds the in-memory limiter of a configured limit; nil (no limit) when it is off.
+// It returns the interface, never a typed nil pointer.
+func limiter(l config.Limit) application.AttemptLimiter {
+	if l.Max <= 0 {
+		return nil
+	}
+	return &ratelimit.FixedWindow{Limit: l.Max, Window: l.Window}
 }

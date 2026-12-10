@@ -17,7 +17,8 @@ type ErrorResponse struct {
 // ErrorData is the data of an ErrorResponse.
 type ErrorData struct {
 	// One of: bad_request, validation_error, unauthorized, not_found, method_not_allowed,
-	// conflict, unavailable, internal_error.
+	// conflict, payload_too_large, unsupported_media_type, too_many_requests, unavailable,
+	// internal_error.
 	Code string `json:"code" example:"validation_error"`
 } //@name ErrorData
 

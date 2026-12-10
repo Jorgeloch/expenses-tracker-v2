@@ -22,6 +22,7 @@ type Repositories struct {
 	TagRules          *InMemoryTagRules
 	TagAssignments    *InMemoryTagAssignments
 	AccountData       *InMemoryAccountData
+	RefreshTokens     *InMemoryRefreshTokens
 	Tx                NoTx
 }
 
@@ -40,6 +41,7 @@ func NewRepositories() *Repositories {
 		Tags:              &InMemoryTags{},
 		TagRules:          &InMemoryTagRules{},
 		TagAssignments:    assignments,
+		RefreshTokens:     &InMemoryRefreshTokens{},
 	}
 	r.AccountData = &InMemoryAccountData{Repos: r, Users: r.Users}
 	return r
@@ -61,6 +63,7 @@ func (r *Repositories) V1() v1.Repositories {
 		TagRules:          r.TagRules,
 		TagAssignments:    r.TagAssignments,
 		AccountData:       r.AccountData,
+		RefreshTokens:     r.RefreshTokens,
 		Tx:                r.Tx,
 	}
 }

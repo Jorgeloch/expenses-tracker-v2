@@ -19,5 +19,6 @@ func Models() []any {
 		&tagRuleModel{},
 		&tagRuleActionModel{},
 		&tagAssignmentModel{},
+		&refreshTokenModel{},
 	}
 }

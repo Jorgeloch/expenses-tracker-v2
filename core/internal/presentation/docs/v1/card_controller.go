@@ -19,6 +19,8 @@ type CardController interface {
 	//	@Failure	404		{object}	shared.ErrorResponse	"Unknown bank account"
 	//	@Failure	409		{object}	shared.ErrorResponse	"The account already has a card with these last digits"
 	//	@Failure	422		{object}	shared.ErrorResponse
+	//	@Failure		413	{object}	shared.ErrorResponse	"Body over 1 MiB"
+	//	@Failure		415	{object}	shared.ErrorResponse	"Body is not application/json"
 	//	@Router		/bank-accounts/{id}/cards [post]
 	Create(c *gin.Context)
 
@@ -52,6 +54,8 @@ type CardController interface {
 	//	@Failure	404		{object}	shared.ErrorResponse
 	//	@Failure	409		{object}	shared.ErrorResponse	"The account already has a card with these last digits"
 	//	@Failure	422		{object}	shared.ErrorResponse
+	//	@Failure		413	{object}	shared.ErrorResponse	"Body over 1 MiB"
+	//	@Failure		415	{object}	shared.ErrorResponse	"Body is not application/json"
 	//	@Router		/cards/{id} [patch]
 	Update(c *gin.Context)
 

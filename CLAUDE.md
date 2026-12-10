@@ -9,7 +9,7 @@ Personal expenses tracker (Brazilian context: BRL amounts, credit-card "faturas"
 | Dir | Stack | State |
 |---|---|---|
 | `core/` | Go 1.27.5, Gin, GORM + PostgreSQL, goose migrations, JWT + Argon2id, swag (OpenAPI) (module `github.com/jorgeloch/expreses_tracker/core` — note the `expreses` typo, it is the real import path) | REST API, built in phases. Phases 1 (foundation + user auth), 2 (banks, bank accounts, cards, expenses with installments, incomes and recurring expenses with recurrence rules) and 3 (monthly projection) are done, and so is the asynchronous invoice import. Phase 4 is done: 4a (tags and tag rules) and 4b (receivables and the per-tag report). Every response uses one envelope and every listing is paginated. See `docs/plans/tags.md` and ADRs 0016, 0019, 0020 and 0021 for tags, and `docs/plans/receivables.md` and ADRs 0022 and 0023 for receivables. |
-| `front/` | Angular 21 with SSR (Express), Tailwind v4, Vitest, pnpm | Unmodified CLI scaffold, no routes yet. **To be replaced** by Next.js (App Router) + HeroUI + MVVM ([ADR 0017](docs/adr/0017-nextjs-heroui-mvvm-front-end.md)); the Angular commands below apply until then. |
+| `front/` | Next.js 16 (App Router), TypeScript strict, HeroUI v3 + Tailwind v4, next-intl (pt-BR), React Query + Zustand, react-hook-form + zod, Vitest + Playwright, pnpm | Phase F1 done: foundation, BFF, register/login/logout, route guard, session refresh, mobile-first shell and a placeholder home. Roadmap F2-F9 in `docs/plans/nextjs-front.md` (ADRs 0017, 0026-0034). |
 | `scripts/faturas/` | Python 3.13, `uv`, `pypdf` | Credit-card statement (PDF) parser, in progress. |
 
 ## Agents and workflow
@@ -17,13 +17,13 @@ Personal expenses tracker (Brazilian context: BRL amounts, credit-card "faturas"
 Work is done by four project subagents (`.claude/agents/`), orchestrated by the main session:
 `software-engineer` (opus — designs, writes plans in `docs/plans/` and ADRs in `docs/adr/`, reviews diffs, never writes code), `backend-developer` (sonnet — `core/`, `scripts/faturas/`), `frontend-developer` (sonnet — `front/`) and `tester` (sonnet — runs every suite, E2E and exploratory tests, writes nothing).
 
-A feature loops **design → build (TDD) → SE review → tester** until the tester finds no failures; the user approves the plan first and asks for the commit at the end. Every agent follows `.claude/AGENT_DIRECTIVES.md` (SOLID/clean architecture, TDD, never changing an existing test without approval, no git writes, privacy, ADRs, report format). Architectural decisions are recorded in `docs/adr/` (index in its README) — read the relevant ones before changing the architecture.
+A feature loops **design → build (TDD) → SE review → tester** until the tester finds no failures; the user approves the plan first and asks for the commit at the end. Each feature gets its own branch, always created from an up-to-date `origin/main` after `git fetch --prune origin` and a check of the remote `main` (directive 4). Every agent follows `.claude/AGENT_DIRECTIVES.md` (SOLID/clean architecture, TDD, never changing an existing test without approval, no git writes, privacy, ADRs, report format). Architectural decisions are recorded in `docs/adr/` (index in its README) — read the relevant ones before changing the architecture.
 
 ## Commands
 
 **core (Go)** — run from `core/`. `go.mod` requires Go 1.27.5; an older local Go downloads that toolchain automatically (`GOTOOLCHAIN=auto`).
 ```bash
-docker compose up -d postgres                   # from the repo root; creates `expenses` and `expenses_test`
+docker compose up -d postgres                   # from the repo root; creates `expenses`, `expenses_test` and `expenses_e2e` (front-end Playwright; on an existing volume run once: docker compose exec postgres createdb -U expenses expenses_e2e)
 cp .env.example .env && set -a && source .env && set +a
 go run ./cmd/api                                # applies pending migrations on startup
 go build ./... && go vet ./...
@@ -33,16 +33,18 @@ go test -coverpkg=./internal/... ./...         # coverage (tests live in tests/,
 go test -short ./...                            # skips the slow default-parameter Argon2 test
 go generate ./internal/presentation/docs/...    # regenerate the OpenAPI doc of each version after changing a contract
 ```
-Swagger UI: http://localhost:8080/swagger/v1/index.html (turned off with `DOCS_ENABLED=false`).
+Swagger UI: http://localhost:8080/swagger/v1/index.html (**off by default**; `.env.example` sets `DOCS_ENABLED=true`).
 
-**front (Angular)** — run from `front/`, use pnpm:
+**front (Next.js)** — run from `front/`, use pnpm (Node ≥ 20.9):
 ```bash
 pnpm install
-pnpm start                 # ng serve, http://localhost:4200
-pnpm build                 # production build to dist/front (browser + server)
-pnpm test                  # Vitest via @angular/build:unit-test
-pnpm test --include src/app/app.spec.ts   # single spec file
-pnpm serve:ssr:front       # run built SSR server (PORT env, default 4000)
+cp .env.example .env.local                # CORE_API_URL, APP_ORIGIN, SESSION_COOKIE_SECURE=false for plain-http dev
+pnpm dev                                  # http://localhost:3000 (needs core running; the BFF proxies /bff/core/* to it)
+pnpm lint && pnpm typecheck && pnpm test && pnpm build
+pnpm test tests/server/bff                # a folder or a single file (Vitest)
+pnpm api:types                            # regenerate src/shared/infrastructure/api/core-schema.d.ts from core's OpenAPI doc (commit it; a test fails on drift)
+pnpm exec playwright install chromium     # once
+pnpm e2e                                  # Playwright (mobile + desktop, axe): starts core on :8081 (database expenses_e2e, JWT_TTL=20s, high rate limits) and `next start` on :3100; needs `docker compose up -d postgres`
 pnpm exec prettier --write .              # printWidth 100, single quotes
 ```
 
@@ -80,6 +82,9 @@ Dependencies point inward: `presentation` → `application` → `domain`, with `
   - Annotations compose the envelope: `{object} shared.Response{data=dto.X}`, listings `{object} shared.Response{data=shared.Page{items=[]dto.X}}` plus `@Param page`/`pageSize`, errors `shared.ErrorResponse`. `shared.Page` mirrors the generic `PageDTO` because swag can't reference generics (`TestPageSchemaMatchesPageDTO` keeps them in sync).
   - `api/router.go` mounts each version, `/healthz` (unversioned, undocumented) and `/swagger/v1/*any`.
   - A new version means `docs/v2` + `api/v2`, mounted side by side. `TestOpenAPIMatchesRoutes` (tests/internal/presentation/docs/v1) fails when the v1 routes and the doc differ, so run `go generate ./internal/presentation/docs/...` after any change.
+- **Sessions** (ADR 0031): login/register return a 15 min access JWT (`JWT_TTL`) plus an opaque refresh token (`token`, `expiresAt`, `refreshToken`, `refreshExpiresAt`). Only the SHA-256 of a refresh token is stored (`refresh_tokens`, plain unique index on the hash so reused/revoked rows are found). `POST /auth/refresh {refreshToken}` rotates it in one transaction (row locked `FOR UPDATE`) inside the same family; each token lives `REFRESH_IDLE_TTL` (24h) but never past the family's `REFRESH_MAX_TTL` (168h). Reusing a used or revoked token revokes the whole family (in its own committed transaction) and answers the one 401 `invalid refresh token`. `POST /auth/logout {refreshToken}` revokes the family and is 204 even for unknown tokens. `DELETE /me` revokes every token (erasure entry) and the purge deletes them. Code: `application/authsession.Issuer` (`Start`/`Rotate`), `user.RefreshSession`, `user.LogoutUser`, `auth.OpaqueTokens`, `persistence.RefreshTokenRepository` (the one repository not scoped to a user: the hash is the capability). Empty `refreshToken` is a 400.
+- **Rate limiting** (ADR 0034): port `application.AttemptLimiter` (`Take` = atomic check + count, `Release` gives one attempt back, so concurrent bursts can't slip past), adapter `ratelimit.FixedWindow` (in memory, `MaxKeys`-bounded, evicts expired then the oldest 10% in one batch). `shared.RateLimitByIP(limiter, scope)` on login, register and refresh (every attempt counts); `LoginUser.EmailAttempts` takes an attempt per normalized email before hashing and releases it on success, so only failures count (unknown emails too; nil = unlimited, as in `testsupport`). Exceeding answers 429 `too_many_requests` with `Retry-After` (whole seconds, rounded up; `domainerr.TooManyRequests`). Env `RATE_LIMIT_LOGIN_IP=20/15m`, `RATE_LIMIT_LOGIN_EMAIL=5/15m`, `RATE_LIMIT_REGISTER_IP=5/1h`, `RATE_LIMIT_REFRESH_IP=120/15m` (`N/window`, `0` = off). `TRUSTED_PROXIES` (IPs/CIDRs, default none) goes to `SetTrustedProxies` (`api.NewRouter` returns an error for a bad one); `.env.example` trusts `127.0.0.1,::1`.
+- **HTTP hardening** (ADR 0032): no CORS (core is private behind the BFF). `shared.SecurityHeaders` on every response (`nosniff`, `Referrer-Policy: no-referrer`; under `/api/` also `Cache-Control: no-store`, `X-Frame-Options: DENY`, CSP `default-src 'none'; frame-ancestors 'none'`). The v1 JSON routes sit behind `shared.LimitBody` (1 MiB, 413 `payload_too_large`) and `shared.RequireJSON` (415 `unsupported_media_type`); the invoice upload is mounted in a separate group with its own limit. Never build SQL from request data (dynamic identifiers only from a whitelist switch).
 - Passwords are hashed with Argon2id (`auth.Argon2Hasher`, RFC 9106 second recommended parameters, PHC string format). `Matches` reads the parameters from the stored hash, so the defaults can be raised without breaking existing hashes.
 - `tests/internal/testsupport/` — in-memory fakes (one per repository, built on the generic `Table[T]` with soft delete; `NewRepositories()` bundles them), `NewTagger(repos)` (a `tagging.Tagger` over the tag fakes), `NewHistory(repos)` (a `history.Loader` over the fakes), `InMemoryAccountData` (records `Erase`/`Purge`, soft-deletes the user's rows in the fakes), `NoTx`, `PlainHasher`, `UserContext`/`FixedClock`/`Ptr`/`MustID`/`MustDate`/`MustMoney`, `Items`/`Rows` (unwrap a page in assertions), and `NewServer`/`Call`/`CallList`/`CallPage`/`CallEnvelope`/`MustCall`, which build the real router on top of those fakes for HTTP tests. `Call` checks the envelope and returns its `data`; `CallList` returns a page's items. Persistence tests truncate every table except the seeded `banks`.
 - **Tests live in `tests/`, mirroring `internal/`, one test file per source file** (`internal/application/user/register_user.go` → `tests/internal/application/user/register_user_test.go`, package `user_test`). They only see exported names, so test through the public API (persistence tests read audit columns with raw SQL). Shared fixtures go in a `helpers_test.go` in the same dir. Never put `_test.go` files inside `internal/`.
@@ -114,6 +119,13 @@ Dependencies point inward: `presentation` → `application` → `domain`, with `
     - `faturas.SubprocessParser` runs `FATURAS_CMD -m src.main <pdf> -o <csv>` in `FATURAS_DIR` with `IMPORT_TIMEOUT`, in its own process group so a timeout also kills the Python child of `uv`; `faturas.ReadCSV` maps the CSV.
   - The queue is in memory, so at startup `main.go` marks leftover in-progress imports FAILED (`FailInterrupted`) and cleans the temp dir. On shutdown the request context is canceled first (ending the SSE streams), then the pool gets the rest of the 30s grace period.
   - Tests use `testsupport.NewImportKit` (FakeParser, `ManualQueue` whose jobs run on `RunAll`, the real hub and temp store).
+
+### front — MVVM + clean architecture, behind a BFF
+- **Layers per feature** (`src/features/<feature>/`): `domain` (entities, zod schemas with message keys, repository interfaces; no React), `application` (one use case per file), `infrastructure` (API classes that parse responses with zod, mappers, repository implementations), `presentation` (ViewModel hooks with React Query and react-hook-form, dumb Views). The composition root is `src/shared/di/` (a `Container` of use cases, injectable in tests through `ContainerProvider`). `presentation` never imports `infrastructure`; ESLint enforces the layering. Shared pieces live in `src/shared/`; routes in `src/app/` are thin.
+- **BFF** (`src/server/bff/`, ADRs 0026, 0031, 0032, 0034): the browser never talks to core and never sees a token. `/bff/auth/*` and `/bff/core/*` (a streaming proxy to `${CORE_API_URL}/api/v1/*`) keep the access and refresh tokens in `httpOnly` `SameSite=Lax` cookies, refresh them transparently (single-flight per refresh token), guard unsafe methods with an Origin check plus `X-CSRF-Protection: 1`, and forward the client IP as `X-Forwarded-For`. **Deployment requirement:** run behind a reverse proxy that overwrites `X-Forwarded-For` (or sets `X-Real-IP`, then set `CLIENT_IP_HEADER=x-real-ip`): Next only fills `X-Forwarded-For` when it is absent, so exposed directly a client could pick its own per-IP rate-limit bucket in core. The proxy refuses any path segment containing `/`, `\` or `%` and any `auth` path, so no token can reach page scripts; auth bodies are capped at 16 KiB. `src/proxy.ts` is the route guard (presence of `et_refresh`) and sets the nonce CSP. Handlers are plain `(Request, deps) => Response` functions so Vitest calls them directly.
+- **Types and parsing** (ADR 0027): `core-schema.d.ts` is generated from core's OpenAPI doc; every response is parsed with zod at the infrastructure boundary and mapped to domain types. Money is a decimal string (`shared/domain/money.ts`, bigint cents for arithmetic), months `YYYY-MM`, dates `YYYY-MM-DD`, never `new Date("<date string>")` (ADR 0028).
+- **UI**: pt-BR through next-intl (`messages/pt-BR.json`, no literal text in JSX; domain code returns message keys), HeroUI v3 (no provider), light/dark with `next-themes`. Mobile first and WCAG 2.2 AA (ADR 0030): bottom bar with "Mais" on phones, sidebar from `lg`, skip link, focus moved to the `h1` on navigation, error summary linked to fields, one polite live region.
+- **Tests**: Vitest in `front/tests/`, mirroring `src/` (one test file per source file; BFF tests run in the `node` environment with a fake `fetch`; components are queried by role and accessible name only). Playwright specs in `front/e2e/` run in a `mobile` and a `desktop` project against a real core, with an axe check on every screen in both themes.
 
 ### scripts/faturas — statement extraction pipeline
 Layered the same way (`domain/`, `application/`, `infrastructure/`), names in Portuguese. `ExtrairFaturaUseCase` (`application/extrair_fatura_usecase.py`) runs the pipeline:

@@ -1,6 +1,7 @@
 package v1
 
 import (
+	"errors"
 	"net/http"
 
 	"github.com/gin-gonic/gin"
@@ -10,13 +11,17 @@ import (
 	docs "github.com/jorgeloch/expreses_tracker/core/internal/presentation/docs/v1"
 )
 
+var errMissingRefreshToken = errors.New("refreshToken is required")
+
 // UserController implements docs.UserController.
 type UserController struct {
-	registerUser user.RegisterUser
-	loginUser    user.LoginUser
-	getMe        user.GetMe
-	updateMe     user.UpdateMe
-	deleteMe     user.DeleteMe
+	registerUser   user.RegisterUser
+	loginUser      user.LoginUser
+	refreshSession user.RefreshSession
+	logoutUser     user.LogoutUser
+	getMe          user.GetMe
+	updateMe       user.UpdateMe
+	deleteMe       user.DeleteMe
 }
 
 var _ docs.UserController = UserController{}
@@ -24,11 +29,13 @@ var _ docs.UserController = UserController{}
 // NewUserController builds the controller from the v1 dependencies.
 func NewUserController(deps Deps) UserController {
 	return UserController{
-		registerUser: deps.RegisterUser,
-		loginUser:    deps.LoginUser,
-		getMe:        deps.GetMe,
-		updateMe:     deps.UpdateMe,
-		deleteMe:     deps.DeleteMe,
+		registerUser:   deps.RegisterUser,
+		loginUser:      deps.LoginUser,
+		refreshSession: deps.RefreshSession,
+		logoutUser:     deps.LogoutUser,
+		getMe:          deps.GetMe,
+		updateMe:       deps.UpdateMe,
+		deleteMe:       deps.DeleteMe,
 	}
 }
 
@@ -52,6 +59,33 @@ func (ctl UserController) Login(c *gin.Context) {
 	}
 	out, err := ctl.loginUser.Execute(c.Request.Context(), req)
 	shared.Respond(c, http.StatusOK, out, err)
+}
+
+// Refresh handles POST /auth/refresh → 200 with the next session, or 401.
+func (ctl UserController) Refresh(c *gin.Context) {
+	var req dto.RefreshSessionRequestDTO
+	if !shared.BindJSON(c, &req) {
+		return
+	}
+	if req.RefreshToken == "" {
+		shared.RespondBadRequest(c, errMissingRefreshToken)
+		return
+	}
+	out, err := ctl.refreshSession.Execute(c.Request.Context(), req)
+	shared.Respond(c, http.StatusOK, out, err)
+}
+
+// Logout handles POST /auth/logout → 204, also for unknown or revoked tokens.
+func (ctl UserController) Logout(c *gin.Context) {
+	var req dto.LogoutUserRequestDTO
+	if !shared.BindJSON(c, &req) {
+		return
+	}
+	if req.RefreshToken == "" {
+		shared.RespondBadRequest(c, errMissingRefreshToken)
+		return
+	}
+	shared.RespondNoContent(c, ctl.logoutUser.Execute(c.Request.Context(), req))
 }
 
 // GetMe handles GET /me.

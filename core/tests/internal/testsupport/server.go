@@ -16,6 +16,13 @@ import (
 	v1 "github.com/jorgeloch/expreses_tracker/core/internal/presentation/api/v1"
 )
 
+// Session lifetimes of the test server (the defaults of the config).
+const (
+	AccessTTL      = 15 * time.Minute
+	RefreshIdleTTL = 24 * time.Hour
+	RefreshMaxTTL  = 7 * 24 * time.Hour
+)
+
 // ServerOptions tweak the router built by NewServer.
 type ServerOptions struct {
 	Health func(context.Context) error
@@ -28,6 +35,11 @@ type ServerOptions struct {
 	Imports *ImportKit
 	// MaxUploadBytes caps uploads; 0 uses the default.
 	MaxUploadBytes int64
+	// Limiters throttle the auth routes; the zero value limits nothing, so tests that
+	// register many users from one address are unaffected.
+	Limiters v1.Limiters
+	// TrustedProxies are the proxies whose X-Forwarded-For is believed; none by default.
+	TrustedProxies []string
 }
 
 // NewServer builds the real router on top of in-memory fakes and real JWTs.
@@ -43,15 +55,21 @@ func NewServer(t *testing.T, opts ServerOptions) *gin.Engine {
 	if imports == nil {
 		imports = NewImportKit(t)
 	}
-	tokens := auth.JWT{Secret: []byte("0123456789abcdef0123456789abcdef"), TTL: time.Hour}
+	tokens := auth.JWT{Secret: []byte("0123456789abcdef0123456789abcdef"), TTL: AccessTTL}
 
-	return api.NewRouter(api.Deps{
+	router, err := api.NewRouter(api.Deps{
 		V1: v1.BuildDeps(repos.V1(), v1.Services{
-			Hasher: PlainHasher{}, Tokens: tokens, Clock: opts.Clock, Imports: imports.Services(opts.MaxUploadBytes),
+			Hasher: PlainHasher{}, Tokens: tokens, Clock: opts.Clock, Imports: imports.Services(opts.MaxUploadBytes), Limiters: opts.Limiters,
+			RefreshTokens: auth.OpaqueTokens{}, AccessTTL: AccessTTL, RefreshIdleTTL: RefreshIdleTTL, RefreshMaxTTL: RefreshMaxTTL,
 		}),
-		Health:    opts.Health,
-		ServeDocs: opts.Docs,
+		Health:         opts.Health,
+		ServeDocs:      opts.Docs,
+		TrustedProxies: opts.TrustedProxies,
 	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return router
 }
 
 // Envelope is a decoded response envelope (see shared.Response).

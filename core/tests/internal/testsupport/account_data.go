@@ -72,6 +72,7 @@ func (r *InMemoryAccountData) eraseRows(ctx context.Context, userID valueobject.
 			return containsID(recurring, o.ParentID)
 		}
 	})
+	repos.RefreshTokens.revokeAndSoftDelete(ctx, userID)
 	repos.TagAssignments.softDelete(ctx, func(a TagAssignmentRow) bool { return a.UserID == userID })
 	repos.TagRules.softDelete(ctx, func(t entity.TagRule) bool { return t.UserID == userID })
 	repos.Tags.softDelete(ctx, func(t entity.Tag) bool { return t.UserID == userID })

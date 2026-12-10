@@ -35,6 +35,15 @@ ADR that supersedes the old one — ADRs are never rewritten (see
 | [0023](0023-person-share-allocation.md) | Person shares allocated per installment and occurrence; repayments split equally | Accepted |
 | [0024](0024-account-erasure-scrub-soft-delete-and-purge.md) | Account erasure: scrub and soft-delete everything the user owns; purge later | Accepted |
 | [0025](0025-reject-tokens-of-deleted-accounts.md) | Reject the tokens of deleted accounts on every authenticated route | Accepted |
+| [0026](0026-front-bff-session-cookie-and-core-proxy.md) | The Next.js server is a BFF: httpOnly session cookies, transparent refresh and a same-origin proxy to core | Accepted |
+| [0027](0027-front-api-types-generated-from-openapi.md) | Front API types generated from core's OpenAPI doc; responses parsed with zod at the boundary | Accepted |
+| [0028](0028-front-pt-br-ui-and-locale-safe-formatting.md) | Front UI in pt-BR through next-intl; money and dates without floats or time-zone shifts | Accepted |
+| [0029](0029-front-e2e-against-real-core.md) | Front E2E tests run against a real core and Postgres in their own database | Accepted |
+| [0030](0030-front-mobile-first-and-wcag-aa.md) | Front is mobile first and meets WCAG 2.2 AA, checked by automated tests | Accepted |
+| [0031](0031-short-access-tokens-and-rotating-refresh-tokens.md) | Short-lived access tokens and rotating, revocable refresh tokens (extends 0006) | Accepted |
+| [0032](0032-web-security-no-cors-csrf-defense-and-security-headers.md) | Web security: no CORS in core, layered CSRF defense in the BFF, security headers and CSP | Accepted |
+| [0033](0033-front-forms-react-hook-form-and-zod.md) | Front forms with react-hook-form and zod schemas, owned by the ViewModel | Accepted |
+| [0034](0034-in-memory-rate-limiting-of-auth-routes.md) | In-memory rate limiting of the auth routes, per IP and per email | Accepted |
 
 ## Template
 

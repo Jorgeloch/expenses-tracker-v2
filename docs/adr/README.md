@@ -44,6 +44,8 @@ ADR that supersedes the old one — ADRs are never rewritten (see
 | [0032](0032-web-security-no-cors-csrf-defense-and-security-headers.md) | Web security: no CORS in core, layered CSRF defense in the BFF, security headers and CSP | Accepted |
 | [0033](0033-front-forms-react-hook-form-and-zod.md) | Front forms with react-hook-form and zod schemas, owned by the ViewModel | Accepted |
 | [0034](0034-in-memory-rate-limiting-of-auth-routes.md) | In-memory rate limiting of the auth routes, per IP and per email | Accepted |
+| [0035](0035-front-paged-lists-and-mutation-policy.md) | Front lists keep the page in the URL; mutations wait for core and invalidate (no optimistic updates) | Accepted |
+| [0036](0036-front-mirrors-invoice-competence-for-explanation.md) | The front mirrors the invoice-competence rule, for explanation only | Accepted |
 
 ## Template
 

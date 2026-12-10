@@ -9,7 +9,7 @@ import { useContainer } from '@/shared/di/container-context';
 import { mapServerError } from '@/shared/presentation/forms/map-server-error';
 import { useServerError } from '@/shared/presentation/forms/use-server-error';
 import { registerSchema, type RegisterInput } from '../../domain/validation/register.schema';
-import { collectFieldErrors } from './auth-form-support';
+import { collectFieldErrors } from '@/shared/presentation/forms/collect-field-errors';
 
 const FIELD_ORDER = ['name', 'email', 'password'] as const;
 

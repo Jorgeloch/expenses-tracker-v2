@@ -4,7 +4,13 @@ import { expect, type Page } from '@playwright/test';
 const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 
 export async function expectNoA11yViolations(page: Page) {
-  const results = await new AxeBuilder({ page }).withTags(TAGS).analyze();
+  // React Aria's LiveAnnouncer appends a speech-only `role="img"` node to its `role="log"` region
+  // whose `aria-labelledby` target may already be gone, and removes it after a timeout. Axe reports
+  // it as `role-img-alt`: a false positive, so only that transient node is excluded.
+  const results = await new AxeBuilder({ page })
+    .withTags(TAGS)
+    .exclude('[role="log"][aria-live="assertive"] > [role="img"][aria-labelledby]')
+    .analyze();
   const summary = results.violations.map((v) => ({
     id: v.id,
     impact: v.impact,

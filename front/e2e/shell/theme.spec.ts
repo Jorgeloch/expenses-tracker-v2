@@ -33,9 +33,16 @@ async function appearance(page: Page) {
     const canvas = document.createElement('canvas');
     canvas.width = canvas.height = 1;
     const context = canvas.getContext('2d')!;
+    // A sentinel first: an unparseable colour leaves it in place, which is then reported.
+    context.fillStyle = '#ff00ff';
     context.fillStyle = getComputedStyle(document.body).backgroundColor;
     context.fillRect(0, 0, 1, 1);
     const [r = 0, g = 0, b = 0] = context.getImageData(0, 0, 1, 1).data;
+    if (r === 255 && g === 0 && b === 255) {
+      throw new Error(
+        `could not parse the page background colour: ${getComputedStyle(document.body).backgroundColor}`,
+      );
+    }
     return {
       luminance: (r + g + b) / 3,
       colorScheme: getComputedStyle(document.documentElement).colorScheme,
@@ -79,7 +86,7 @@ for (const os of ['dark', 'light'] as Scheme[]) {
       await expectNoA11yViolations(page);
     });
 
-    test('the login page honours the stored choice on first paint', async ({ page }) => {
+    test('the login page honours the stored choice on load', async ({ page }) => {
       await page.addInitScript(() => {
         if (!localStorage.getItem('theme')) localStorage.setItem('theme', 'light');
       });
@@ -107,8 +114,6 @@ for (const os of ['dark', 'light'] as Scheme[]) {
       await expect(group.getByRole('radio', { name: 'Sistema' })).toBeChecked();
 
       const circles = group.locator('[data-slot="radio-control"]');
-      // The popover scales in: wait until the circle has its full size before using coordinates.
-      await expect.poll(async () => (await circles.nth(0).boundingBox())?.width ?? 0).toBe(16);
       const options: Array<[number, Choice]> = [
         [2, 'Escuro'],
         [1, 'Claro'],
@@ -137,10 +142,14 @@ for (const os of ['dark', 'light'] as Scheme[]) {
       const group = page.getByRole('radiogroup', { name: 'Tema' });
       for (const choice of ['Sistema', 'Claro', 'Escuro']) {
         const option = group.locator('[data-slot="radio"]').filter({ hasText: choice });
+        // The clickable label is what the user actually presses, so it must be 44px high too.
+        const label = option.locator('[data-slot="radio-content"]');
         // The popover scales in; poll until it has settled at full size.
-        await expect
-          .poll(async () => (await option.boundingBox())?.height ?? 0)
-          .toBeGreaterThanOrEqual(44);
+        for (const target of [option, label]) {
+          await expect
+            .poll(async () => (await target.boundingBox())?.height ?? 0)
+            .toBeGreaterThanOrEqual(44);
+        }
       }
     });
   });

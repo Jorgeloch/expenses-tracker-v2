@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"github.com/jorgeloch/expreses_tracker/core/internal/application"
+	"github.com/jorgeloch/expreses_tracker/core/internal/application/actor"
 	"github.com/jorgeloch/expreses_tracker/core/internal/domain/repository"
 )
 
@@ -19,7 +20,7 @@ type DeleteMe struct {
 
 // Execute anonymizes and soft-deletes the user.
 func (uc DeleteMe) Execute(ctx context.Context) error {
-	id, err := currentUserID(ctx)
+	id, err := actor.Require(ctx)
 	if err != nil {
 		return err
 	}

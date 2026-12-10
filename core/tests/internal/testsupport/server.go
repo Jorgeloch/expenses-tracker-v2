@@ -10,7 +10,7 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
-	"github.com/jorgeloch/expreses_tracker/core/internal/application/user"
+	"github.com/jorgeloch/expreses_tracker/core/internal/application"
 	"github.com/jorgeloch/expreses_tracker/core/internal/infrastructure/auth"
 	"github.com/jorgeloch/expreses_tracker/core/internal/presentation/api"
 	v1 "github.com/jorgeloch/expreses_tracker/core/internal/presentation/api/v1"
@@ -20,6 +20,14 @@ import (
 type ServerOptions struct {
 	Health func(context.Context) error
 	Docs   bool
+	// Clock fixes "today" for the use cases that need it; nil uses the real clock.
+	Clock application.Clock
+	// Repos lets a test inspect the fakes behind the server; nil creates new ones.
+	Repos *Repositories
+	// Imports are the invoice import ports; nil uses a new ImportKit.
+	Imports *ImportKit
+	// MaxUploadBytes caps uploads; 0 uses the default.
+	MaxUploadBytes int64
 }
 
 // NewServer builds the real router on top of in-memory fakes and real JWTs.
@@ -27,20 +35,20 @@ func NewServer(t *testing.T, opts ServerOptions) *gin.Engine {
 	t.Helper()
 	gin.SetMode(gin.TestMode)
 
-	users := NewInMemoryUsers()
-	tx := NoTx{}
-	hasher := PlainHasher{}
+	repos := opts.Repos
+	if repos == nil {
+		repos = NewRepositories()
+	}
+	imports := opts.Imports
+	if imports == nil {
+		imports = NewImportKit(t)
+	}
 	tokens := auth.JWT{Secret: []byte("0123456789abcdef0123456789abcdef"), TTL: time.Hour}
 
 	return api.NewRouter(api.Deps{
-		V1: v1.Deps{
-			RegisterUser: user.RegisterUser{Users: users, Hasher: hasher, Tokens: tokens, Tx: tx},
-			LoginUser:    user.LoginUser{Users: users, Hasher: hasher, Tokens: tokens},
-			GetMe:        user.GetMe{Users: users},
-			UpdateMe:     user.UpdateMe{Users: users, Tx: tx},
-			DeleteMe:     user.DeleteMe{Users: users, Tx: tx},
-			Tokens:       tokens,
-		},
+		V1: v1.BuildDeps(repos.V1(), v1.Services{
+			Hasher: PlainHasher{}, Tokens: tokens, Clock: opts.Clock, Imports: imports.Services(opts.MaxUploadBytes),
+		}),
 		Health:    opts.Health,
 		ServeDocs: opts.Docs,
 	})
@@ -86,4 +94,34 @@ func RegisterAndLogin(t *testing.T, srv http.Handler) string {
 		t.Fatalf("login = %d %v", status, body)
 	}
 	return body["token"].(string)
+}
+
+// CallList is Call for endpoints that return a JSON array.
+func CallList(t *testing.T, srv http.Handler, method, path, token, body string) (int, []map[string]any) {
+	t.Helper()
+	req := httptest.NewRequest(method, path, strings.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+	if token != "" {
+		req.Header.Set("Authorization", "Bearer "+token)
+	}
+	rec := httptest.NewRecorder()
+	srv.ServeHTTP(rec, req)
+
+	var out []map[string]any
+	if rec.Code < 300 {
+		if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil {
+			t.Fatalf("%s %s: not a JSON array: %q", method, path, rec.Body.String())
+		}
+	}
+	return rec.Code, out
+}
+
+// MustCall is Call that fails the test unless the status is want; it returns the body.
+func MustCall(t *testing.T, srv http.Handler, want int, method, path, token, body string) map[string]any {
+	t.Helper()
+	status, out := Call(t, srv, method, path, token, body)
+	if status != want {
+		t.Fatalf("%s %s = %d %v, want %d", method, path, status, out, want)
+	}
+	return out
 }

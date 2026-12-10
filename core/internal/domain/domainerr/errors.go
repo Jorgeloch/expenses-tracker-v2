@@ -19,6 +19,9 @@ var (
 	ErrConflict = errors.New("conflict")
 	// ErrUnauthorized means the caller isn't authenticated or the credentials are wrong (HTTP 401).
 	ErrUnauthorized = errors.New("unauthorized")
+	// ErrUnavailable means the service can't take the request right now, e.g. a full
+	// processing queue; the client may retry later (HTTP 503).
+	ErrUnavailable = errors.New("unavailable")
 )
 
 // Validation builds an ErrValidation with a formatted message.

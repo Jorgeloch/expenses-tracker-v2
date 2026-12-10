@@ -8,6 +8,7 @@ package actor
 import (
 	"context"
 
+	"github.com/jorgeloch/expreses_tracker/core/internal/domain/domainerr"
 	"github.com/jorgeloch/expreses_tracker/core/internal/domain/valueobject"
 )
 
@@ -23,4 +24,14 @@ func WithUser(ctx context.Context, userID valueobject.ID) context.Context {
 func From(ctx context.Context) (valueobject.ID, bool) {
 	id, ok := ctx.Value(contextKey{}).(valueobject.ID)
 	return id, ok && !id.IsZero()
+}
+
+// Require returns the acting user's ID, or domainerr.ErrUnauthorized when there is none.
+// Use cases that act on the user's own data start with it.
+func Require(ctx context.Context) (valueobject.ID, error) {
+	id, ok := From(ctx)
+	if !ok {
+		return valueobject.ID{}, domainerr.ErrUnauthorized
+	}
+	return id, nil
 }

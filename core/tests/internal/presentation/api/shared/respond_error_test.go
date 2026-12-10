@@ -23,6 +23,7 @@ func TestRespondError(t *testing.T) {
 		{fmt.Errorf("%w: user", domainerr.ErrNotFound), http.StatusNotFound, `{"error":{"code":"not_found","message":"not found: user"}}`},
 		{domainerr.ErrConflict, http.StatusConflict, `{"error":{"code":"conflict","message":"conflict"}}`},
 		{domainerr.ErrUnauthorized, http.StatusUnauthorized, `{"error":{"code":"unauthorized","message":"unauthorized"}}`},
+		{fmt.Errorf("%w: queue full", domainerr.ErrUnavailable), http.StatusServiceUnavailable, `{"error":{"code":"unavailable","message":"unavailable: queue full"}}`},
 		{errors.New("pq: secret SQL detail"), http.StatusInternalServerError, `{"error":{"code":"internal_error","message":"internal error"}}`},
 	}
 	for _, tt := range tests {

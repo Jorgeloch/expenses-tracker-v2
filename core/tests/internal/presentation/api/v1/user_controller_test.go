@@ -3,6 +3,7 @@ package v1_test
 import (
 	"net/http"
 	"testing"
+	"time"
 
 	"github.com/jorgeloch/expreses_tracker/core/internal/domain/entity"
 	"github.com/jorgeloch/expreses_tracker/core/internal/domain/repository"
@@ -107,5 +108,131 @@ func TestDeleteMeRevokesEverything(t *testing.T) {
 		if status, items := ts.CallList(t, srv, http.MethodGet, path, fresh, ""); status != http.StatusOK || len(items) != 0 {
 			t.Errorf("GET %s on the new account = %d with %d items, want 200 and none", path, status, len(items))
 		}
+	}
+}
+
+const (
+	registerBody = `{"name":"Jorge","email":"jorge@example.com","password":"s3cret-pass"}`
+	loginBody    = `{"email":"jorge@example.com","password":"s3cret-pass"}`
+)
+
+func refreshBody(token string) string { return `{"refreshToken":"` + token + `"}` }
+
+func TestSessionResponsesCarryTheRefreshToken(t *testing.T) {
+	srv := ts.NewServer(t, ts.ServerOptions{})
+	for _, call := range []struct{ name, path, body string }{
+		{"register", "/api/v1/auth/register", registerBody},
+		{"login", "/api/v1/auth/login", loginBody}, // after register: the account must exist
+	} {
+		name := call.name
+		status, body := ts.Call(t, srv, http.MethodPost, call.path, "", call.body)
+		if status != http.StatusCreated && status != http.StatusOK {
+			t.Fatalf("%s = %d %v", name, status, body)
+		}
+		refresh, _ := body["refreshToken"].(string)
+		if len(refresh) != 43 || body["token"] == "" {
+			t.Errorf("%s: token fields = %v", name, body)
+		}
+		access, err := time.Parse(time.RFC3339, body["expiresAt"].(string))
+		if err != nil || time.Until(access) > ts.AccessTTL || time.Until(access) < ts.AccessTTL-time.Minute {
+			t.Errorf("%s: expiresAt = %v (%v), want about %v ahead", name, body["expiresAt"], err, ts.AccessTTL)
+		}
+		refreshExp, err := time.Parse(time.RFC3339, body["refreshExpiresAt"].(string))
+		if err != nil || time.Until(refreshExp) > ts.RefreshIdleTTL {
+			t.Errorf("%s: refreshExpiresAt = %v (%v)", name, body["refreshExpiresAt"], err)
+		}
+	}
+}
+
+func TestRefreshOverHTTP(t *testing.T) {
+	srv := ts.NewServer(t, ts.ServerOptions{})
+	reg := ts.MustCall(t, srv, http.StatusCreated, http.MethodPost, "/api/v1/auth/register", "", registerBody)
+	first := reg["refreshToken"].(string)
+
+	next := ts.MustCall(t, srv, http.StatusOK, http.MethodPost, "/api/v1/auth/refresh", "", refreshBody(first))
+	for _, field := range []string{"token", "expiresAt", "refreshToken", "refreshExpiresAt"} {
+		if v, _ := next[field].(string); v == "" {
+			t.Errorf("refresh response lacks %s: %v", field, next)
+		}
+	}
+	if _, hasUser := next["user"]; hasUser || next["refreshToken"] == first {
+		t.Errorf("refresh returns the new tokens only: %v", next)
+	}
+	// The new access token works on a protected route.
+	ts.MustCall(t, srv, http.StatusOK, http.MethodGet, "/api/v1/me", next["token"].(string), "")
+
+	// The first token is spent: replaying it fails with the one 401 and kills the successor.
+	status, body := ts.Call(t, srv, http.MethodPost, "/api/v1/auth/refresh", "", refreshBody(first))
+	if status != http.StatusUnauthorized || ts.ErrorCode(body) != "unauthorized" {
+		t.Fatalf("replay = %d %v, want 401 unauthorized", status, body)
+	}
+	if status, _ := ts.Call(t, srv, http.MethodPost, "/api/v1/auth/refresh", "", refreshBody(next["refreshToken"].(string))); status != http.StatusUnauthorized {
+		t.Errorf("the successor survived the reuse: %d", status)
+	}
+}
+
+func TestRefreshFailuresShareOneMessage(t *testing.T) {
+	var now = time.Date(2026, time.December, 9, 12, 0, 0, 0, time.UTC)
+	repos := ts.NewRepositories()
+	srv := ts.NewServer(t, ts.ServerOptions{Repos: repos, Clock: func() time.Time { return now }})
+	reg := ts.MustCall(t, srv, http.StatusCreated, http.MethodPost, "/api/v1/auth/register", "", registerBody)
+	live := ts.MustCall(t, srv, http.StatusCreated, http.MethodPost, "/api/v1/auth/register", "", `{"name":"B","email":"b@example.com","password":"s3cret-pass"}`)
+	ts.MustCall(t, srv, http.StatusOK, http.MethodPost, "/api/v1/auth/refresh", "", refreshBody(reg["refreshToken"].(string)))
+
+	now = now.Add(ts.RefreshIdleTTL + time.Minute) // everything is idle for too long now
+	messages := map[string]bool{}
+	for name, token := range map[string]string{
+		"unknown": "not-a-token", "expired": live["refreshToken"].(string), "used": reg["refreshToken"].(string),
+	} {
+		status, env := ts.CallEnvelope(t, srv, http.MethodPost, "/api/v1/auth/refresh", "", refreshBody(token))
+		if status != http.StatusUnauthorized {
+			t.Errorf("%s = %d, want 401", name, status)
+			continue
+		}
+		messages[env.Message] = true
+	}
+	if len(messages) != 1 {
+		t.Errorf("the 401 messages differ, so they reveal the reason: %v", messages)
+	}
+}
+
+func TestRefreshAndLogoutRejectBadBodies(t *testing.T) {
+	srv := ts.NewServer(t, ts.ServerOptions{})
+	for _, path := range []string{"/api/v1/auth/refresh", "/api/v1/auth/logout"} {
+		for name, body := range map[string]string{"malformed": `{"refreshToken":`, "missing token": `{}`, "empty token": `{"refreshToken":""}`} {
+			status, data := ts.Call(t, srv, http.MethodPost, path, "", body)
+			if status != http.StatusBadRequest || ts.ErrorCode(data) != "bad_request" {
+				t.Errorf("%s with a %s body = %d %v, want 400 bad_request", path, name, status, data)
+			}
+		}
+	}
+}
+
+func TestLogoutOverHTTP(t *testing.T) {
+	srv := ts.NewServer(t, ts.ServerOptions{})
+	reg := ts.MustCall(t, srv, http.StatusCreated, http.MethodPost, "/api/v1/auth/register", "", registerBody)
+	token := reg["refreshToken"].(string)
+
+	if status, raw := ts.Send(t, srv, http.MethodPost, "/api/v1/auth/logout", "", refreshBody(token)); status != http.StatusNoContent || len(raw) != 0 {
+		t.Fatalf("logout = %d %q, want an empty 204", status, raw)
+	}
+	for _, again := range []string{token, "never-issued"} {
+		if status, _ := ts.Send(t, srv, http.MethodPost, "/api/v1/auth/logout", "", refreshBody(again)); status != http.StatusNoContent {
+			t.Errorf("logout with %q = %d, want 204 (idempotent, no oracle)", again, status)
+		}
+	}
+	if status, _ := ts.Call(t, srv, http.MethodPost, "/api/v1/auth/refresh", "", refreshBody(token)); status != http.StatusUnauthorized {
+		t.Errorf("refresh after logout = %d, want 401", status)
+	}
+}
+
+func TestDeleteMeEndsTheSession(t *testing.T) {
+	srv := ts.NewServer(t, ts.ServerOptions{})
+	reg := ts.MustCall(t, srv, http.StatusCreated, http.MethodPost, "/api/v1/auth/register", "", registerBody)
+	if status, _ := ts.Call(t, srv, http.MethodDelete, "/api/v1/me", reg["token"].(string), ""); status != http.StatusNoContent {
+		t.Fatalf("delete me = %d", status)
+	}
+	if status, _ := ts.Call(t, srv, http.MethodPost, "/api/v1/auth/refresh", "", refreshBody(reg["refreshToken"].(string))); status != http.StatusUnauthorized {
+		t.Errorf("refresh after the account was deleted = %d, want 401", status)
 	}
 }

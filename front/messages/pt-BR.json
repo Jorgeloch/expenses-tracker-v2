@@ -1,0 +1,87 @@
+{
+  "common": {
+    "appName": "Controle de Gastos",
+    "loading": "Carregando…",
+    "retry": "Tentar novamente",
+    "goHome": "Ir para o início"
+  },
+  "shell": {
+    "skipToContent": "Ir para o conteúdo",
+    "primaryNav": "Principal",
+    "more": "Mais",
+    "moreTitle": "Mais opções",
+    "closeMore": "Fechar",
+    "accountMenu": "Menu da conta",
+    "accountSignedInAs": "Conectado como {name}",
+    "logout": "Sair",
+    "loggingOut": "Saindo…",
+    "nav": {
+      "home": "Início"
+    }
+  },
+  "theme": {
+    "label": "Tema",
+    "system": "Sistema",
+    "light": "Claro",
+    "dark": "Escuro"
+  },
+  "auth": {
+    "showPassword": "Mostrar senha",
+    "errorSummaryTitle": "Corrija os campos abaixo",
+    "login": {
+      "title": "Entrar",
+      "description": "Acesse sua conta para acompanhar seus gastos.",
+      "email": "E-mail",
+      "password": "Senha",
+      "submit": "Entrar",
+      "submitting": "Entrando…",
+      "noAccount": "Ainda não tem conta?",
+      "createAccount": "Criar conta",
+      "expired": "Sua sessão expirou. Entre novamente para continuar."
+    },
+    "register": {
+      "title": "Criar conta",
+      "description": "Comece a controlar seus gastos.",
+      "name": "Nome",
+      "email": "E-mail",
+      "password": "Senha",
+      "passwordHint": "Use pelo menos 8 caracteres.",
+      "submit": "Criar conta",
+      "submitting": "Criando conta…",
+      "haveAccount": "Já tem conta?",
+      "login": "Entrar"
+    }
+  },
+  "home": {
+    "title": "Início",
+    "greeting": "Olá, {name}!",
+    "placeholder": "O painel com a projeção dos seus meses chega em breve.",
+    "loadingUser": "Carregando seus dados…"
+  },
+  "errors": {
+    "title": "Algo deu errado",
+    "invalidCredentials": "E-mail ou senha incorretos.",
+    "emailTaken": "Este e-mail já está em uso.",
+    "validation": "Não foi possível processar os dados informados. Revise e tente novamente.",
+    "tooManyAttempts": "Muitas tentativas. Tente novamente em {minutes, plural, one {# minuto} other {# minutos}}.",
+    "sessionExpired": "Sua sessão expirou. Entre novamente.",
+    "forbidden": "Você não tem permissão para fazer isso.",
+    "notFound": "Não encontramos o que você procurava.",
+    "conflict": "Esta ação conflita com o estado atual dos dados.",
+    "unavailable": "O serviço está indisponível no momento. Tente novamente em instantes.",
+    "network": "Sem conexão com o servidor. Verifique sua internet e tente novamente.",
+    "unexpected": "Ocorreu um erro inesperado. Tente novamente."
+  },
+  "validation": {
+    "required": "Preencha este campo.",
+    "email": "Informe um e-mail válido.",
+    "password": {
+      "tooShort": "A senha deve ter pelo menos 8 caracteres.",
+      "tooLong": "A senha deve ter no máximo 256 caracteres."
+    }
+  },
+  "notFound": {
+    "title": "Página não encontrada",
+    "description": "O endereço que você acessou não existe."
+  }
+}

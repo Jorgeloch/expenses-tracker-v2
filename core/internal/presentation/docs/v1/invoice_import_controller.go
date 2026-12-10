@@ -84,6 +84,8 @@ type InvoiceImportController interface {
 	//	@Failure		404		{object}	shared.ErrorResponse
 	//	@Failure		409		{object}	shared.ErrorResponse	"Not CONCLUDED, or already confirmed"
 	//	@Failure		422		{object}	shared.ErrorResponse	"A position isn't an addable row, the tags are invalid, or no row was chosen"
+	//	@Failure		413	{object}	shared.ErrorResponse	"Body over 1 MiB"
+	//	@Failure		415	{object}	shared.ErrorResponse	"Body is not application/json"
 	//	@Router			/imports/{id}/confirm [post]
 	Confirm(c *gin.Context)
 }

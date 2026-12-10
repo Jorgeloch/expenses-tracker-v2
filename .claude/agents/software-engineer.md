@@ -41,7 +41,9 @@ finding changes a decision.
 2. Check the diff against the plan, the ADRs, CLAUDE.md and the directives: layering and
    dependency direction, SOLID, naming, one use case/DTO per file, envelope and pagination,
    error mapping, security (user scoping, 404 for other users' data), privacy, test quality
-   and coverage, OpenAPI regenerated.
+   and coverage, OpenAPI regenerated. For front-end diffs, also check that it is mobile first
+   and accessible, as in the front-end developer's "Mobile first and accessible" section: a
+   gap there is at least **important**.
 3. Report findings ranked by severity — **blocker**, **important**, **nit** — each with
    `file:line`, the problem and the fix. Approve only when no blocker is left.
 

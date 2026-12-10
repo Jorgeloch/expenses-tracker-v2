@@ -311,7 +311,8 @@ definitions:
       code:
         description: |-
           One of: bad_request, validation_error, unauthorized, not_found, method_not_allowed,
-          conflict, unavailable, internal_error.
+          conflict, payload_too_large, unsupported_media_type, too_many_requests, unavailable,
+          internal_error.
         example: validation_error
         type: string
     type: object
@@ -672,11 +673,33 @@ definitions:
     type: object
   LoginResponse:
     properties:
+      expiresAt:
+        description: ExpiresAt is when the access token stops working (RFC 3339, UTC).
+        example: "2026-12-09T14:15:00Z"
+        type: string
+      refreshExpiresAt:
+        description: RefreshExpiresAt is when the refresh token stops working (RFC
+          3339, UTC).
+        example: "2026-12-10T14:00:00Z"
+        type: string
+      refreshToken:
+        description: RefreshToken is exchanged once for a new session at POST /auth/refresh.
+        example: q1w2e3r4t5y6u7i8o9p0a1s2d3f4g5h6j7k8l9z0x1c
+        type: string
       token:
+        description: 'Token is the access token, sent as "Authorization: Bearer <token>".'
         example: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
         type: string
       user:
         $ref: '#/definitions/User'
+    type: object
+  LogoutRequest:
+    properties:
+      refreshToken:
+        example: q1w2e3r4t5y6u7i8o9p0a1s2d3f4g5h6j7k8l9z0x1c
+        type: string
+    required:
+    - refreshToken
     type: object
   MonthProjection:
     properties:
@@ -1006,6 +1029,34 @@ definitions:
           $ref: '#/definitions/ItemTag'
         type: array
     type: object
+  RefreshRequest:
+    properties:
+      refreshToken:
+        example: q1w2e3r4t5y6u7i8o9p0a1s2d3f4g5h6j7k8l9z0x1c
+        type: string
+    required:
+    - refreshToken
+    type: object
+  RefreshResponse:
+    properties:
+      expiresAt:
+        description: ExpiresAt is when the access token stops working (RFC 3339, UTC).
+        example: "2026-12-09T14:30:00Z"
+        type: string
+      refreshExpiresAt:
+        description: RefreshExpiresAt is when the new refresh token stops working
+          (RFC 3339, UTC).
+        example: "2026-12-10T14:15:00Z"
+        type: string
+      refreshToken:
+        description: RefreshToken replaces the presented one.
+        example: z0x1c2v3b4n5m6a7s8d9f0g1h2j3k4l5q6w7e8r9t0y1
+        type: string
+      token:
+        description: 'Token is the access token, sent as "Authorization: Bearer <token>".'
+        example: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
+        type: string
+    type: object
   RegisterRequest:
     properties:
       email:
@@ -1026,7 +1077,21 @@ definitions:
     type: object
   RegisterResponse:
     properties:
+      expiresAt:
+        description: ExpiresAt is when the access token stops working (RFC 3339, UTC).
+        example: "2026-12-09T14:15:00Z"
+        type: string
+      refreshExpiresAt:
+        description: RefreshExpiresAt is when the refresh token stops working (RFC
+          3339, UTC).
+        example: "2026-12-10T14:00:00Z"
+        type: string
+      refreshToken:
+        description: RefreshToken is exchanged once for a new session at POST /auth/refresh.
+        example: q1w2e3r4t5y6u7i8o9p0a1s2d3f4g5h6j7k8l9z0x1c
+        type: string
       token:
+        description: 'Token is the access token, sent as "Authorization: Bearer <token>".'
         example: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
         type: string
       user:
@@ -1328,8 +1393,9 @@ paths:
     post:
       consumes:
       - application/json
-      description: Returns an access token. A wrong password and an unknown email
-        give the same 401.
+      description: 'Returns a session: a short-lived access token and a refresh token.
+        A wrong password and an unknown email give the same 401. Limited per client
+        IP and, for failed attempts, per email.'
       parameters:
       - description: Credentials
         in: body
@@ -1357,14 +1423,113 @@ paths:
           description: Invalid email or password
           schema:
             $ref: '#/definitions/Error'
+        "413":
+          description: Body over 1 MiB
+          schema:
+            $ref: '#/definitions/Error'
+        "415":
+          description: Body is not application/json
+          schema:
+            $ref: '#/definitions/Error'
+        "429":
+          description: Too many attempts from this address or for this email; see
+            the Retry-After header (whole seconds)
+          schema:
+            $ref: '#/definitions/Error'
       summary: Log in
+      tags:
+      - auth
+  /auth/logout:
+    post:
+      consumes:
+      - application/json
+      description: Revokes the whole session (every refresh token of that login) the
+        refresh token belongs to. An unknown or already revoked token also answers
+        204. The access token keeps working until it expires.
+      parameters:
+      - description: Refresh token
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/LogoutRequest'
+      responses:
+        "204":
+          description: No Content
+        "400":
+          description: Malformed JSON or missing refreshToken
+          schema:
+            $ref: '#/definitions/Error'
+        "413":
+          description: Body over 1 MiB
+          schema:
+            $ref: '#/definitions/Error'
+        "415":
+          description: Body is not application/json
+          schema:
+            $ref: '#/definitions/Error'
+      summary: Log out
+      tags:
+      - auth
+  /auth/refresh:
+    post:
+      consumes:
+      - application/json
+      description: Exchanges a refresh token for a new access token and a new refresh
+        token; the presented one can't be used again. Presenting a token that was
+        already used or revoked ends the whole session (every token of that login)
+        and answers 401. An unknown, expired, used, revoked token and a deleted account
+        all give the same 401. Limited per client IP.
+      parameters:
+      - description: Refresh token
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/RefreshRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/RefreshResponse'
+              type: object
+        "400":
+          description: Malformed JSON or missing refreshToken
+          schema:
+            $ref: '#/definitions/Error'
+        "401":
+          description: Invalid, expired, used or revoked refresh token, or the account
+            was deleted
+          schema:
+            $ref: '#/definitions/Error'
+        "413":
+          description: Body over 1 MiB
+          schema:
+            $ref: '#/definitions/Error'
+        "415":
+          description: Body is not application/json
+          schema:
+            $ref: '#/definitions/Error'
+        "429":
+          description: Too many requests from this address; see the Retry-After header
+            (whole seconds)
+          schema:
+            $ref: '#/definitions/Error'
+      summary: Refresh the session
       tags:
       - auth
   /auth/register:
     post:
       consumes:
       - application/json
-      description: Creates an account and returns an access token.
+      description: 'Creates an account and returns a session: a short-lived access
+        token and a refresh token. Limited per client IP.'
       parameters:
       - description: New account
         in: body
@@ -1392,8 +1557,21 @@ paths:
           description: Email already registered
           schema:
             $ref: '#/definitions/Error'
+        "413":
+          description: Body over 1 MiB
+          schema:
+            $ref: '#/definitions/Error'
+        "415":
+          description: Body is not application/json
+          schema:
+            $ref: '#/definitions/Error'
         "422":
           description: Invalid name, email or password
+          schema:
+            $ref: '#/definitions/Error'
+        "429":
+          description: Too many registrations from this address; see the Retry-After
+            header (whole seconds)
           schema:
             $ref: '#/definitions/Error'
       summary: Register
@@ -1471,6 +1649,14 @@ paths:
             $ref: '#/definitions/Error'
         "401":
           description: Unauthorized
+          schema:
+            $ref: '#/definitions/Error'
+        "413":
+          description: Body over 1 MiB
+          schema:
+            $ref: '#/definitions/Error'
+        "415":
+          description: Body is not application/json
           schema:
             $ref: '#/definitions/Error'
         "422":
@@ -1585,6 +1771,14 @@ paths:
           description: Not Found
           schema:
             $ref: '#/definitions/Error'
+        "413":
+          description: Body over 1 MiB
+          schema:
+            $ref: '#/definitions/Error'
+        "415":
+          description: Body is not application/json
+          schema:
+            $ref: '#/definitions/Error'
         "422":
           description: Unprocessable Entity
           schema:
@@ -1686,6 +1880,14 @@ paths:
             $ref: '#/definitions/Error'
         "409":
           description: The account already has a card with these last digits
+          schema:
+            $ref: '#/definitions/Error'
+        "413":
+          description: Body over 1 MiB
+          schema:
+            $ref: '#/definitions/Error'
+        "415":
+          description: Body is not application/json
           schema:
             $ref: '#/definitions/Error'
         "422":
@@ -1866,6 +2068,14 @@ paths:
           description: The account already has a card with these last digits
           schema:
             $ref: '#/definitions/Error'
+        "413":
+          description: Body over 1 MiB
+          schema:
+            $ref: '#/definitions/Error'
+        "415":
+          description: Body is not application/json
+          schema:
+            $ref: '#/definitions/Error'
         "422":
           description: Unprocessable Entity
           schema:
@@ -1984,6 +2194,14 @@ paths:
           description: Unknown bank account or card
           schema:
             $ref: '#/definitions/Error'
+        "413":
+          description: Body over 1 MiB
+          schema:
+            $ref: '#/definitions/Error'
+        "415":
+          description: Body is not application/json
+          schema:
+            $ref: '#/definitions/Error'
         "422":
           description: Unprocessable Entity
           schema:
@@ -2090,6 +2308,14 @@ paths:
             $ref: '#/definitions/Error'
         "404":
           description: Not Found
+          schema:
+            $ref: '#/definitions/Error'
+        "413":
+          description: Body over 1 MiB
+          schema:
+            $ref: '#/definitions/Error'
+        "415":
+          description: Body is not application/json
           schema:
             $ref: '#/definitions/Error'
         "422":
@@ -2225,6 +2451,14 @@ paths:
             $ref: '#/definitions/Error'
         "409":
           description: Not CONCLUDED, or already confirmed
+          schema:
+            $ref: '#/definitions/Error'
+        "413":
+          description: Body over 1 MiB
+          schema:
+            $ref: '#/definitions/Error'
+        "415":
+          description: Body is not application/json
           schema:
             $ref: '#/definitions/Error'
         "422":
@@ -2377,6 +2611,14 @@ paths:
           description: Unauthorized
           schema:
             $ref: '#/definitions/Error'
+        "413":
+          description: Body over 1 MiB
+          schema:
+            $ref: '#/definitions/Error'
+        "415":
+          description: Body is not application/json
+          schema:
+            $ref: '#/definitions/Error'
         "422":
           description: Unprocessable Entity
           schema:
@@ -2491,6 +2733,14 @@ paths:
           description: Not Found
           schema:
             $ref: '#/definitions/Error'
+        "413":
+          description: Body over 1 MiB
+          schema:
+            $ref: '#/definitions/Error'
+        "415":
+          description: Body is not application/json
+          schema:
+            $ref: '#/definitions/Error'
         "422":
           description: Unprocessable Entity
           schema:
@@ -2564,6 +2814,14 @@ paths:
             $ref: '#/definitions/Error'
         "404":
           description: Not Found
+          schema:
+            $ref: '#/definitions/Error'
+        "413":
+          description: Body over 1 MiB
+          schema:
+            $ref: '#/definitions/Error'
+        "415":
+          description: Body is not application/json
           schema:
             $ref: '#/definitions/Error'
         "422":
@@ -2666,6 +2924,14 @@ paths:
           description: Not Found
           schema:
             $ref: '#/definitions/Error'
+        "413":
+          description: Body over 1 MiB
+          schema:
+            $ref: '#/definitions/Error'
+        "415":
+          description: Body is not application/json
+          schema:
+            $ref: '#/definitions/Error'
         "422":
           description: Unprocessable Entity
           schema:
@@ -2718,6 +2984,14 @@ paths:
           description: Not Found
           schema:
             $ref: '#/definitions/Error'
+        "413":
+          description: Body over 1 MiB
+          schema:
+            $ref: '#/definitions/Error'
+        "415":
+          description: Body is not application/json
+          schema:
+            $ref: '#/definitions/Error'
         "422":
           description: Unknown tag, duplicate, or a share that does not fit
           schema:
@@ -2729,11 +3003,12 @@ paths:
       - incomes
   /me:
     delete:
-      description: 'LGPD right to erasure: erases the account. The name, email and
-        password are anonymized, every record (bank accounts, cards, expenses, incomes,
-        recurring expenses, tags, rules, imports) is soft-deleted with its text scrubbed,
-        and the token stops working on every route. Nothing can be recovered. The
-        email can be registered again.'
+      description: 'LGPD right to erasure: erases the account and ends every session
+        (refresh tokens included). The name, email and password are anonymized, every
+        record (bank accounts, cards, expenses, incomes, recurring expenses, tags,
+        rules, imports) is soft-deleted with its text scrubbed, and the token stops
+        working on every route. Nothing can be recovered. The email can be registered
+        again.'
       responses:
         "204":
           description: No Content
@@ -2797,6 +3072,14 @@ paths:
             $ref: '#/definitions/Error'
         "401":
           description: Unauthorized
+          schema:
+            $ref: '#/definitions/Error'
+        "413":
+          description: Body over 1 MiB
+          schema:
+            $ref: '#/definitions/Error'
+        "415":
+          description: Body is not application/json
           schema:
             $ref: '#/definitions/Error'
         "422":
@@ -3135,6 +3418,14 @@ paths:
           description: Unknown bank account or card
           schema:
             $ref: '#/definitions/Error'
+        "413":
+          description: Body over 1 MiB
+          schema:
+            $ref: '#/definitions/Error'
+        "415":
+          description: Body is not application/json
+          schema:
+            $ref: '#/definitions/Error'
         "422":
           description: Unprocessable Entity
           schema:
@@ -3248,6 +3539,14 @@ paths:
           description: Not Found
           schema:
             $ref: '#/definitions/Error'
+        "413":
+          description: Body over 1 MiB
+          schema:
+            $ref: '#/definitions/Error'
+        "415":
+          description: Body is not application/json
+          schema:
+            $ref: '#/definitions/Error'
         "422":
           description: Unprocessable Entity
           schema:
@@ -3321,6 +3620,14 @@ paths:
             $ref: '#/definitions/Error'
         "404":
           description: Not Found
+          schema:
+            $ref: '#/definitions/Error'
+        "413":
+          description: Body over 1 MiB
+          schema:
+            $ref: '#/definitions/Error'
+        "415":
+          description: Body is not application/json
           schema:
             $ref: '#/definitions/Error'
         "422":
@@ -3423,6 +3730,14 @@ paths:
           description: Not Found
           schema:
             $ref: '#/definitions/Error'
+        "413":
+          description: Body over 1 MiB
+          schema:
+            $ref: '#/definitions/Error'
+        "415":
+          description: Body is not application/json
+          schema:
+            $ref: '#/definitions/Error'
         "422":
           description: Unprocessable Entity
           schema:
@@ -3473,6 +3788,14 @@ paths:
             $ref: '#/definitions/Error'
         "404":
           description: Not Found
+          schema:
+            $ref: '#/definitions/Error'
+        "413":
+          description: Body over 1 MiB
+          schema:
+            $ref: '#/definitions/Error'
+        "415":
+          description: Body is not application/json
           schema:
             $ref: '#/definitions/Error'
         "422":
@@ -3623,6 +3946,14 @@ paths:
           description: Unauthorized
           schema:
             $ref: '#/definitions/Error'
+        "413":
+          description: Body over 1 MiB
+          schema:
+            $ref: '#/definitions/Error'
+        "415":
+          description: Body is not application/json
+          schema:
+            $ref: '#/definitions/Error'
         "422":
           description: Unprocessable Entity
           schema:
@@ -3728,6 +4059,14 @@ paths:
           description: Not Found
           schema:
             $ref: '#/definitions/Error'
+        "413":
+          description: Body over 1 MiB
+          schema:
+            $ref: '#/definitions/Error'
+        "415":
+          description: Body is not application/json
+          schema:
+            $ref: '#/definitions/Error'
         "422":
           description: Unprocessable Entity
           schema:
@@ -3769,6 +4108,14 @@ paths:
             $ref: '#/definitions/Error'
         "401":
           description: Unauthorized
+          schema:
+            $ref: '#/definitions/Error'
+        "413":
+          description: Body over 1 MiB
+          schema:
+            $ref: '#/definitions/Error'
+        "415":
+          description: Body is not application/json
           schema:
             $ref: '#/definitions/Error'
         "422":
@@ -3865,6 +4212,14 @@ paths:
             $ref: '#/definitions/Error'
         "409":
           description: The name is already taken
+          schema:
+            $ref: '#/definitions/Error'
+        "413":
+          description: Body over 1 MiB
+          schema:
+            $ref: '#/definitions/Error'
+        "415":
+          description: Body is not application/json
           schema:
             $ref: '#/definitions/Error'
         "422":
@@ -3975,6 +4330,14 @@ paths:
             $ref: '#/definitions/Error'
         "409":
           description: The name is taken, or shares still use the tag
+          schema:
+            $ref: '#/definitions/Error'
+        "413":
+          description: Body over 1 MiB
+          schema:
+            $ref: '#/definitions/Error'
+        "415":
+          description: Body is not application/json
           schema:
             $ref: '#/definitions/Error'
         "422":

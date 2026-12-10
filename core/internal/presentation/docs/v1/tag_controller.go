@@ -18,6 +18,8 @@ type TagController interface {
 	//	@Failure	401		{object}	shared.ErrorResponse
 	//	@Failure	409		{object}	shared.ErrorResponse	"The name is already taken"
 	//	@Failure	422		{object}	shared.ErrorResponse
+	//	@Failure		413	{object}	shared.ErrorResponse	"Body over 1 MiB"
+	//	@Failure		415	{object}	shared.ErrorResponse	"Body is not application/json"
 	//	@Router		/tags [post]
 	Create(c *gin.Context)
 
@@ -65,6 +67,8 @@ type TagController interface {
 	//	@Failure		404		{object}	shared.ErrorResponse
 	//	@Failure		409		{object}	shared.ErrorResponse	"The name is taken, or shares still use the tag"
 	//	@Failure		422		{object}	shared.ErrorResponse
+	//	@Failure		413	{object}	shared.ErrorResponse	"Body over 1 MiB"
+	//	@Failure		415	{object}	shared.ErrorResponse	"Body is not application/json"
 	//	@Router			/tags/{id} [patch]
 	Update(c *gin.Context)
 

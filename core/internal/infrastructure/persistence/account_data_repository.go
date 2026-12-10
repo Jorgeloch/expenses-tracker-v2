@@ -26,6 +26,8 @@ type ownedTable struct {
 // erasure lists the tables in the order Erase processes them: imports before their rows
 // (so a concurrent import job finds its import deleted before it can store rows).
 var erasure = []ownedTable{
+	// Ends every session of the user (the refresh tokens can't renew anything afterwards).
+	{"refresh_tokens", "user_id = @user", "revoked_at = COALESCE(revoked_at, now())"},
 	{"invoice_imports", "user_id = @user", "file_name = '', error = CASE WHEN error IS NULL THEN NULL ELSE '' END"},
 	{"invoice_import_rows", "import_id IN (SELECT id FROM invoice_imports WHERE user_id = @user)", "description = '', card_digits = NULL"},
 	{"tag_assignments", "user_id = @user", ""},
@@ -47,7 +49,7 @@ var erasure = []ownedTable{
 // purgeOrder is the order the rows are hard-deleted in, children before the rows they
 // reference (users last).
 var purgeOrder = []string{
-	"tag_assignments", "tag_rule_actions", "tag_rules", "tags", "invoice_import_rows", "installments",
+	"refresh_tokens", "tag_assignments", "tag_rule_actions", "tag_rules", "tags", "invoice_import_rows", "installments",
 	"occurrence_overrides", "expenses", "invoice_imports", "incomes", "recurring_expenses", "cards", "bank_accounts",
 }
 

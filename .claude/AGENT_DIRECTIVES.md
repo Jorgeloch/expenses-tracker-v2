@@ -63,6 +63,11 @@ until the tester finds no failures:
    branches, reset, stash or rebase — the main session commits only when the user asks.
    Never drop, truncate or delete data outside the test database, and never delete user
    data.
+   - **Branching (main session).** Before creating a branch, run `git fetch --prune origin`
+     and check the remote `main`: unmerged PRs, and whether it has everything that was
+     already approved. Every new branch starts from the up-to-date `origin/main`, never
+     from another feature branch. If `origin/main` is missing approved work, stop and tell
+     the user before branching.
 
 5. **Privacy.** Never print, paste or publish the contents of `scripts/faturas/examples/`
    (real statements) or any personal data (emails, tokens, statements). In smoke tests,

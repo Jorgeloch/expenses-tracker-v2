@@ -53,3 +53,19 @@ func TestRegisterUserErrors(t *testing.T) {
 		})
 	}
 }
+
+func TestRegisterUserIssuesARefreshToken(t *testing.T) {
+	f := newFixture()
+	out := f.mustRegister(t, "jorge@example.com")
+
+	if out.RefreshToken == "" || !out.ExpiresAt.Equal(f.clock.now.Add(accessTTL)) || !out.RefreshExpiresAt.Equal(f.clock.now.Add(idleTTL)) {
+		t.Errorf("response = %+v", out)
+	}
+	stored := f.tokens.OfUser(idOf(t, out.User))
+	if len(stored) != 1 || stored[0].TokenHash != "hash:"+out.RefreshToken || stored[0].TokenHash == out.RefreshToken {
+		t.Errorf("stored tokens = %+v; the row must keep the hash, never the plain token", stored)
+	}
+	if f.tokens.CreatedBy(stored[0].ID) != idOf(t, out.User) {
+		t.Error("created_by must be the new user")
+	}
+}

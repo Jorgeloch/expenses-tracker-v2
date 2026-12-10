@@ -19,6 +19,8 @@ type RecurringExpenseController interface {
 	//	@Failure		401		{object}	shared.ErrorResponse
 	//	@Failure		404		{object}	shared.ErrorResponse	"Unknown bank account or card"
 	//	@Failure		422		{object}	shared.ErrorResponse
+	//	@Failure		413	{object}	shared.ErrorResponse	"Body over 1 MiB"
+	//	@Failure		415	{object}	shared.ErrorResponse	"Body is not application/json"
 	//	@Router			/recurring-expenses [post]
 	Create(c *gin.Context)
 
@@ -85,6 +87,8 @@ type RecurringExpenseController interface {
 	//	@Failure		401		{object}	shared.ErrorResponse
 	//	@Failure		404		{object}	shared.ErrorResponse
 	//	@Failure		422		{object}	shared.ErrorResponse
+	//	@Failure		413	{object}	shared.ErrorResponse	"Body over 1 MiB"
+	//	@Failure		415	{object}	shared.ErrorResponse	"Body is not application/json"
 	//	@Router			/recurring-expenses/{id} [patch]
 	Update(c *gin.Context)
 
@@ -102,6 +106,8 @@ type RecurringExpenseController interface {
 	//	@Failure	401		{object}	shared.ErrorResponse
 	//	@Failure	404		{object}	shared.ErrorResponse
 	//	@Failure	422		{object}	shared.ErrorResponse
+	//	@Failure		413	{object}	shared.ErrorResponse	"Body over 1 MiB"
+	//	@Failure		415	{object}	shared.ErrorResponse	"Body is not application/json"
 	//	@Router		/recurring-expenses/{id}/stop [post]
 	Stop(c *gin.Context)
 
@@ -131,6 +137,8 @@ type RecurringExpenseController interface {
 	//	@Failure	401	{object}	shared.ErrorResponse
 	//	@Failure	404	{object}	shared.ErrorResponse
 	//	@Failure	422	{object}	shared.ErrorResponse	"Not an occurrence, or invalid override"
+	//	@Failure		413	{object}	shared.ErrorResponse	"Body over 1 MiB"
+	//	@Failure		415	{object}	shared.ErrorResponse	"Body is not application/json"
 	//	@Router		/recurring-expenses/{id}/occurrences/{date} [put]
 	SetOccurrence(c *gin.Context)
 
@@ -162,6 +170,8 @@ type RecurringExpenseController interface {
 	//	@Failure		401		{object}	shared.ErrorResponse
 	//	@Failure		404		{object}	shared.ErrorResponse
 	//	@Failure		422		{object}	shared.ErrorResponse	"Unknown tag, duplicate, or a share that does not fit"
+	//	@Failure		413	{object}	shared.ErrorResponse	"Body over 1 MiB"
+	//	@Failure		415	{object}	shared.ErrorResponse	"Body is not application/json"
 	//	@Router			/recurring-expenses/{id}/tags [put]
 	SetTags(c *gin.Context)
 }

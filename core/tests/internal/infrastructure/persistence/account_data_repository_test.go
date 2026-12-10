@@ -37,6 +37,7 @@ var ownedRows = map[string]string{
 	"tag_rules":            "SELECT id FROM tag_rules WHERE user_id = @u",
 	"tag_rule_actions":     "SELECT id FROM tag_rule_actions WHERE rule_id IN (SELECT id FROM tag_rules WHERE user_id = @u)",
 	"tag_assignments":      "SELECT id FROM tag_assignments WHERE user_id = @u",
+	"refresh_tokens":       "SELECT id FROM refresh_tokens WHERE user_id = @u",
 }
 
 // scrubbed maps a table to the SQL condition that holds on a row whose free text is erased.
@@ -50,6 +51,7 @@ var scrubbed = map[string]string{
 	"invoice_import_rows": "description = '' AND card_digits IS NULL",
 	"tags":                "name = 'erased' AND color = ''",
 	"tag_rules":           "name = 'erased' AND coalesce(description_value, '') = '' AND coalesce(description_normalized, '') = ''",
+	"refresh_tokens":      "revoked_at IS NOT NULL",
 }
 
 var earlierDeletion = time.Date(2020, 1, 1, 0, 0, 0, 0, time.UTC)
@@ -168,6 +170,16 @@ func seedAccount(t *testing.T, db *gorm.DB, email string) seededAccount {
 	dismissed := assignment(t, me, vo.TaggedExpense, credit.ID, plain.ID, vo.TagManual, nil, nil)
 	create(t, ctx, assignments, manual, dismissed)
 	if err := assignments.Remove(ctx, me.ID, []vo.ID{dismissed.ID}, true); err != nil {
+		t.Fatal(err)
+	}
+
+	// A live session: the erasure must revoke its refresh token.
+	family, _ := vo.GenerateID()
+	refresh, err := entity.NewRefreshToken(me.ID, family, "hash-of-"+email, time.Now(), time.Hour, time.Now().Add(24*time.Hour))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := (persistence.RefreshTokenRepository{DB: db}).Create(ctx, refresh); err != nil {
 		t.Fatal(err)
 	}
 	return seededAccount{ctx: ctx, user: me}

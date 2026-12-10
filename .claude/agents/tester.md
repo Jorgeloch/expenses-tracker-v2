@@ -27,6 +27,13 @@ find goes in your report; the developers write the tests and the fixes.
    curl: the envelope on success and errors, status codes, validation edges, pagination,
    and two users who must never see each other's data. Use throwaway accounts and delete
    them afterwards. Never upload or print real statements beyond statuses and counts.
+   For the front end, test each screen at a phone width (~360px) and on desktop, and by
+   keyboard only. Check:
+   - no horizontal scroll, and touch targets large enough;
+   - focus is visible and moves where it should;
+   - labels and error messages are announced;
+   - the axe check is clean.
+   Mobile and accessibility issues are bugs like any other.
 
 ## Report
 For each failure or bug: **title**, **severity** (blocker / major / minor), **steps to

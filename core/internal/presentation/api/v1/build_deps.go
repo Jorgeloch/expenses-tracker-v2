@@ -1,7 +1,10 @@
 package v1
 
 import (
+	"time"
+
 	"github.com/jorgeloch/expreses_tracker/core/internal/application"
+	"github.com/jorgeloch/expreses_tracker/core/internal/application/authsession"
 	"github.com/jorgeloch/expreses_tracker/core/internal/application/bank"
 	"github.com/jorgeloch/expreses_tracker/core/internal/application/bankaccount"
 	"github.com/jorgeloch/expreses_tracker/core/internal/application/card"
@@ -36,6 +39,7 @@ type Repositories struct {
 	TagRules          repository.ITagRuleRepository
 	TagAssignments    repository.ITagAssignmentRepository
 	AccountData       repository.IAccountDataRepository
+	RefreshTokens     repository.IRefreshTokenRepository
 	Tx                application.TxManager
 }
 
@@ -45,12 +49,27 @@ type TokenService interface {
 	shared.TokenVerifier
 }
 
+// Limiters are the rate limiters of the auth routes (ADR 0034). A nil limiter means no limit.
+type Limiters struct {
+	// LoginIP, RegisterIP and RefreshIP count the attempts per client IP, on their route.
+	LoginIP, RegisterIP, RefreshIP application.AttemptLimiter
+	// LoginEmail counts the failed logins per email.
+	LoginEmail application.AttemptLimiter
+}
+
 // Services are the other ports the use cases need.
 type Services struct {
 	Hasher application.PasswordHasher
 	Tokens TokenService
+	// RefreshTokens creates and hashes the opaque refresh tokens.
+	RefreshTokens application.RefreshTokens
+	// AccessTTL must equal the lifetime Tokens gives the access tokens; RefreshIdleTTL and
+	// RefreshMaxTTL bound the refresh tokens (ADR 0031).
+	AccessTTL, RefreshIdleTTL, RefreshMaxTTL time.Duration
 	// DummyHash is compared on logins with an unknown email (see user.LoginUser).
 	DummyHash string
+	// Limiters throttle the auth routes; the zero value limits nothing.
+	Limiters Limiters
 	// Clock is nil in production (time.Now); tests set it.
 	Clock application.Clock
 	// Imports are the ports of the background invoice processing.
@@ -75,9 +94,15 @@ func BuildDeps(r Repositories, s Services) Deps {
 		Accounts: r.BankAccounts, Expenses: r.Expenses, Incomes: r.Incomes,
 		RecurringExpenses: r.RecurringExpenses, Overrides: r.Overrides,
 	}
+	sessions := authsession.Issuer{
+		Tokens: s.Tokens, Refresh: s.RefreshTokens, Repo: r.RefreshTokens, Clock: s.Clock,
+		AccessTTL: s.AccessTTL, IdleTTL: s.RefreshIdleTTL, MaxTTL: s.RefreshMaxTTL,
+	}
 	return Deps{
-		RegisterUser:    user.RegisterUser{Users: r.Users, Hasher: s.Hasher, Tokens: s.Tokens, Tx: r.Tx},
-		LoginUser:       user.LoginUser{Users: r.Users, Hasher: s.Hasher, Tokens: s.Tokens, DummyHash: s.DummyHash},
+		RegisterUser:    user.RegisterUser{Users: r.Users, Hasher: s.Hasher, Sessions: sessions, Tx: r.Tx},
+		LoginUser:       user.LoginUser{Users: r.Users, Hasher: s.Hasher, Sessions: sessions, DummyHash: s.DummyHash, EmailAttempts: s.Limiters.LoginEmail},
+		RefreshSession:  user.RefreshSession{Users: r.Users, Refresh: s.RefreshTokens, Tokens: r.RefreshTokens, Sessions: sessions, Tx: r.Tx, Clock: s.Clock},
+		LogoutUser:      user.LogoutUser{Refresh: s.RefreshTokens, Tokens: r.RefreshTokens, Tx: r.Tx, Clock: s.Clock},
 		GetMe:           user.GetMe{Users: r.Users},
 		UpdateMe:        user.UpdateMe{Users: r.Users, Tx: r.Tx},
 		DeleteMe:        user.DeleteMe{Users: r.Users, AccountData: r.AccountData, Tx: r.Tx},
@@ -176,6 +201,10 @@ func BuildDeps(r Repositories, s Services) Deps {
 		ListReceivables:     receivable.ListReceivables{Tags: r.Tags, Assignments: r.TagAssignments, History: loader, Clock: s.Clock},
 		ListReceivableLines: receivable.ListReceivableLines{Tags: r.Tags, Assignments: r.TagAssignments, History: loader, Clock: s.Clock},
 		GetTagReport:        report.GetTagReport{Tags: r.Tags, Assignments: r.TagAssignments, History: loader, Clock: s.Clock},
+
+		LoginIPLimiter:    s.Limiters.LoginIP,
+		RegisterIPLimiter: s.Limiters.RegisterIP,
+		RefreshIPLimiter:  s.Limiters.RefreshIP,
 
 		Tokens: s.Tokens,
 	}

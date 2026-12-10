@@ -17,3 +17,11 @@ func (c Clock) Today() time.Time {
 	}
 	return valueobject.DateOf(c())
 }
+
+// Now returns the current instant in UTC.
+func (c Clock) Now() time.Time {
+	if c == nil {
+		return time.Now().UTC()
+	}
+	return c().UTC()
+}

@@ -19,6 +19,8 @@ type TagRuleController interface {
 	//	@Failure	400		{object}	shared.ErrorResponse	"Malformed JSON"
 	//	@Failure	401		{object}	shared.ErrorResponse
 	//	@Failure	422		{object}	shared.ErrorResponse
+	//	@Failure		413	{object}	shared.ErrorResponse	"Body over 1 MiB"
+	//	@Failure		415	{object}	shared.ErrorResponse	"Body is not application/json"
 	//	@Router		/tag-rules [post]
 	Create(c *gin.Context)
 
@@ -63,6 +65,8 @@ type TagRuleController interface {
 	//	@Failure	401		{object}	shared.ErrorResponse
 	//	@Failure	404		{object}	shared.ErrorResponse
 	//	@Failure	422		{object}	shared.ErrorResponse
+	//	@Failure		413	{object}	shared.ErrorResponse	"Body over 1 MiB"
+	//	@Failure		415	{object}	shared.ErrorResponse	"Body is not application/json"
 	//	@Router		/tag-rules/{id} [patch]
 	Update(c *gin.Context)
 
@@ -92,6 +96,8 @@ type TagRuleController interface {
 	//	@Failure		400		{object}	shared.ErrorResponse	"Malformed JSON"
 	//	@Failure		401		{object}	shared.ErrorResponse
 	//	@Failure		422		{object}	shared.ErrorResponse
+	//	@Failure		413	{object}	shared.ErrorResponse	"Body over 1 MiB"
+	//	@Failure		415	{object}	shared.ErrorResponse	"Body is not application/json"
 	//	@Router			/tag-rules/apply [post]
 	Apply(c *gin.Context)
 }

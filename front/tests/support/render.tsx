@@ -9,6 +9,7 @@ import { ContainerProvider } from '@/shared/di/container-context';
 import type { Container } from '@/shared/di/container';
 import { createQueryClient } from '@/shared/presentation/query/query-client';
 import { LiveRegion } from '@/shared/presentation/components/live-region';
+import { interAccount, inter, nubank, pageOf, pessoal, virtual } from './accounts-fakes';
 import { maria } from './fakes';
 
 export function makeContainer(overrides: Partial<Container> = {}): Container {
@@ -17,6 +18,16 @@ export function makeContainer(overrides: Partial<Container> = {}): Container {
     registerUser: { execute: vi.fn(async () => maria) },
     logoutUser: { execute: vi.fn(async () => undefined) },
     getCurrentUser: { execute: vi.fn(async () => maria) },
+    listBanks: { execute: vi.fn(async () => [nubank, inter]) },
+    listBankAccounts: { execute: vi.fn(async () => pageOf([pessoal, interAccount])) },
+    getBankAccount: { execute: vi.fn(async () => pessoal) },
+    createBankAccount: { execute: vi.fn(async () => pessoal) },
+    updateBankAccount: { execute: vi.fn(async () => pessoal) },
+    deleteBankAccount: { execute: vi.fn(async () => undefined) },
+    listCards: { execute: vi.fn(async () => pageOf([virtual])) },
+    createCard: { execute: vi.fn(async () => virtual) },
+    updateCard: { execute: vi.fn(async () => virtual) },
+    deleteCard: { execute: vi.fn(async () => undefined) },
     ...overrides,
   };
 }

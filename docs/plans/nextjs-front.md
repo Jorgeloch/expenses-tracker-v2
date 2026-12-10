@@ -115,7 +115,7 @@ The developer installs the latest stable of each and pins the lockfile.
 |---|---|---|
 | **C1** (core, in parallel with F1) | Refresh tokens, logout, rate limiting of the auth routes; security hardening S1–S3, S6 | `/auth/*` |
 | **F1** | Foundation (tooling, theme, i18n, BFF with refresh/CSRF/CSP, HTTP client, value objects, forms base, shell, a11y base), register, login, logout, guard, session expiry, placeholder home | `/auth/*`, `GET /me` |
-| F2 | Bank accounts and cards: list, create, edit, delete; banks select. Introduces the responsive paged list, confirm dialog, pagination | `/banks`, `/bank-accounts*`, `/cards/*` |
+| F2 | Bank accounts and cards: list, create, edit, delete; banks select. Introduces the responsive paged list, confirm dialog, pagination. Detailed plan: [front-f2-accounts-cards.md](front-f2-accounts-cards.md) | `/banks`, `/bank-accounts*`, `/cards/*` |
 | F3 | Expenses: cash/credit, installments, refunds; list with filters; detail with installments; delete. Revisit Q9 (field-level 422s) | `/expenses*` |
 | F4 | Incomes and recurring expenses: series, occurrences, overrides (set/skip/clear), edit from a date, stop | `/incomes*`, `/recurring-expenses*` |
 | F5 | Projection dashboard (home becomes it): months PAST/CURRENT/FUTURE, breakdown, month detail | `/projection*` |

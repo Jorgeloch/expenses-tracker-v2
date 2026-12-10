@@ -50,3 +50,34 @@ export const EyeOffIcon: IconComponent = (props) => (
     <path d="M9.9 9.9a3 3 0 004.2 4.2" />
   </svg>
 );
+export const CardIcon: IconComponent = (props) => (
+  <svg {...base(props)}>
+    <rect x="2" y="5" width="20" height="14" rx="2" />
+    <path d="M2 10h20" />
+    <path d="M6 15h4" />
+  </svg>
+);
+export const ChevronRightIcon: IconComponent = (props) => (
+  <svg {...base(props)}>
+    <path d="M9 6l6 6-6 6" />
+  </svg>
+);
+export const PencilIcon: IconComponent = (props) => (
+  <svg {...base(props)}>
+    <path d="M4 20h4L19 9l-4-4L4 16v4z" />
+    <path d="M13.5 6.5l4 4" />
+  </svg>
+);
+export const TrashIcon: IconComponent = (props) => (
+  <svg {...base(props)}>
+    <path d="M4 7h16" />
+    <path d="M9 7V4h6v3" />
+    <path d="M6 7l1 13h10l1-13" />
+    <path d="M10 11v6M14 11v6" />
+  </svg>
+);
+export const ChevronLeftIcon: IconComponent = (props) => (
+  <svg {...base(props)}>
+    <path d="M15 6l-6 6 6 6" />
+  </svg>
+);

@@ -3,7 +3,18 @@
     "appName": "Controle de Gastos",
     "loading": "Carregando…",
     "retry": "Tentar novamente",
-    "goHome": "Ir para o início"
+    "goHome": "Ir para o início",
+    "cancel": "Cancelar",
+    "save": "Salvar",
+    "pagination": {
+      "label": "Paginação",
+      "previous": "Anterior",
+      "previousLabel": "Página anterior",
+      "next": "Próxima",
+      "nextLabel": "Próxima página",
+      "status": "Página {page} de {total}"
+    },
+    "backTo": "Voltar para {target}"
   },
   "shell": {
     "skipToContent": "Ir para o conteúdo",
@@ -16,7 +27,8 @@
     "logout": "Sair",
     "loggingOut": "Saindo…",
     "nav": {
-      "home": "Início"
+      "home": "Início",
+      "accounts": "Contas"
     }
   },
   "theme": {
@@ -78,10 +90,101 @@
     "password": {
       "tooShort": "A senha deve ter pelo menos 8 caracteres.",
       "tooLong": "A senha deve ter no máximo 256 caracteres."
-    }
+    },
+    "day": {
+      "range": "Informe um dia entre 1 e 31."
+    },
+    "nickname": {
+      "tooLong": "O apelido deve ter no máximo 60 caracteres."
+    },
+    "lastDigits": "Informe exatamente 4 números."
   },
   "notFound": {
     "title": "Página não encontrada",
     "description": "O endereço que você acessou não existe."
+  },
+  "accounts": {
+    "title": "Contas e cartões",
+    "metaTitle": "Contas e cartões",
+    "list": {
+      "new": "Nova conta",
+      "loading": "Carregando contas…",
+      "emptyTitle": "Nenhuma conta por aqui",
+      "emptyDescription": "Você ainda não tem contas. Cadastre a conta do seu cartão de crédito para lançar compras e importar faturas.",
+      "rowSummary": "Fecha dia {closing} · Vence dia {due}",
+      "rowSummaryWithBank": "{bank} · Fecha dia {closing} · Vence dia {due}"
+    },
+    "form": {
+      "createTitle": "Nova conta",
+      "editTitle": "Editar conta",
+      "bank": "Banco",
+      "bankPlaceholder": "Selecione o banco",
+      "nickname": "Apelido (opcional)",
+      "closingDay": "Dia de fechamento",
+      "dueDay": "Dia de vencimento",
+      "closingHelp": "Compras feitas a partir do dia de fechamento entram na fatura seguinte.",
+      "dueHelp": "O vencimento é o dia em que a fatura é paga.",
+      "shortMonthHelp": "Em meses mais curtos, vale o último dia do mês.",
+      "example": "Uma compra feita hoje ({today}) entra na fatura que fecha em {closesOn} e vence em {dueOn}.",
+      "editHint": "Mudar os dias vale para novas compras e para as despesas recorrentes desta conta; parcelas já lançadas continuam nas suas faturas.",
+      "submit": "Salvar",
+      "submitting": "Salvando…",
+      "errorSummaryTitle": "Corrija os campos abaixo",
+      "loading": "Carregando conta…"
+    },
+    "detail": {
+      "fallbackTitle": "Conta",
+      "loading": "Carregando conta…",
+      "edit": "Editar conta",
+      "delete": "Excluir conta",
+      "bank": "Banco",
+      "closing": "Fechamento",
+      "due": "Vencimento",
+      "day": "Dia {day}",
+      "example": "Exemplo de hoje",
+      "notFoundTitle": "Conta não encontrada",
+      "notFoundDescription": "Esta conta não existe ou foi excluída.",
+      "backToList": "Voltar para as contas",
+      "deleteTitle": "Excluir conta",
+      "deleteDescription": "Excluir {name}? Os cartões desta conta e as regras de tag que usam esta conta ou seus cartões também serão excluídos.",
+      "inUse": "Esta conta tem despesas ou despesas recorrentes. Exclua-as ou mude-as de conta antes de excluir a conta.",
+      "infoTitle": "Dados da conta"
+    },
+    "cards": {
+      "title": "Cartões",
+      "loading": "Carregando cartões…",
+      "add": "Adicionar cartão",
+      "emptyDescription": "Nenhum cartão cadastrado. Cartões são opcionais: ao importar uma fatura, os cartões que aparecerem nela são criados automaticamente.",
+      "last": "Final {digits}",
+      "edit": "Editar cartão final {digits}",
+      "delete": "Excluir cartão final {digits}",
+      "editShort": "Editar",
+      "deleteShort": "Excluir",
+      "addTitle": "Adicionar cartão",
+      "editTitle": "Editar cartão",
+      "lastDigits": "Últimos 4 dígitos",
+      "nickname": "Apelido (opcional)",
+      "duplicate": "Esta conta já tem um cartão com esses 4 dígitos.",
+      "save": "Salvar",
+      "saving": "Salvando…",
+      "errorSummaryTitle": "Corrija os campos abaixo",
+      "deleteTitle": "Excluir cartão",
+      "deleteDescription": "Excluir o cartão final {digits}? As despesas já lançadas continuam ligadas a ele, e as regras de tag que usam este cartão serão excluídas.",
+      "deleteConfirm": "Excluir cartão",
+      "description": "Cartões da conta {name}"
+    },
+    "announce": {
+      "created": "Conta criada.",
+      "updated": "Conta atualizada.",
+      "deleted": "Conta excluída.",
+      "cardAdded": "Cartão adicionado.",
+      "cardUpdated": "Cartão atualizado.",
+      "cardDeleted": "Cartão excluído."
+    },
+    "back": {
+      "list": "Contas",
+      "account": "Conta",
+      "accountTarget": "a conta"
+    }
   }
 }

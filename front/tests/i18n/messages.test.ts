@@ -31,7 +31,12 @@ describe('pt-BR messages', () => {
       messages,
       onError: (error) => problems.push(error.message),
     }) as unknown as (key: string, values: Record<string, unknown>) => string;
-    for (const [key] of all) t(key, { name: 'Maria', minutes: 2 });
+    for (const [key, text] of all) {
+      // Every argument the message names gets the value 1 (fine for plain, plural, number, date).
+      const values: Record<string, unknown> = {};
+      for (const match of text.matchAll(/\{\s*([A-Za-z_]\w*)\s*[,}]/g)) values[match[1]!] = 1;
+      t(key, values);
+    }
     expect(problems).toEqual([]);
   });
   it('contains every validation key the schemas can produce', () => {

@@ -4,16 +4,18 @@ import (
 	"context"
 
 	"github.com/jorgeloch/expreses_tracker/core/internal/application"
+	"github.com/jorgeloch/expreses_tracker/core/internal/application/tagging"
 	"github.com/jorgeloch/expreses_tracker/core/internal/domain/entity"
 	"github.com/jorgeloch/expreses_tracker/core/internal/domain/repository"
 	"github.com/jorgeloch/expreses_tracker/core/internal/domain/valueobject"
 )
 
 // DeleteIncome soft-deletes an income; for a recurring one, the whole series (every
-// segment and their overrides). To end a series but keep its past, use StopIncome.
+// segment, their overrides and the series' tags). To end a series but keep its past, use StopIncome.
 type DeleteIncome struct {
 	Incomes   repository.IIncomeRepository
 	Overrides repository.IOccurrenceOverrideRepository
+	Tagger    tagging.Tagger
 	Tx        application.TxManager
 }
 
@@ -35,6 +37,9 @@ func (uc DeleteIncome) Execute(ctx context.Context, id string) error {
 		if err := uc.Overrides.DeleteByParents(ctx, entity.OverrideOfIncome, ids); err != nil {
 			return err
 		}
-		return uc.Incomes.SoftDeleteSeries(ctx, userID, income.SeriesID)
+		if err := uc.Incomes.SoftDeleteSeries(ctx, userID, income.SeriesID); err != nil {
+			return err
+		}
+		return uc.Tagger.Remove(ctx, userID, valueobject.TaggedIncome, income.SeriesID)
 	})
 }

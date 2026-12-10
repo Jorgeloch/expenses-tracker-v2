@@ -40,11 +40,7 @@ func (ctl UserController) Register(c *gin.Context) {
 		return
 	}
 	out, err := ctl.registerUser.Execute(c.Request.Context(), req)
-	if err != nil {
-		shared.RespondError(c, err)
-		return
-	}
-	c.JSON(http.StatusCreated, out)
+	shared.Respond(c, http.StatusCreated, out, err)
 }
 
 // Login handles POST /auth/login → 200 with a session, or 401.
@@ -55,21 +51,13 @@ func (ctl UserController) Login(c *gin.Context) {
 		return
 	}
 	out, err := ctl.loginUser.Execute(c.Request.Context(), req)
-	if err != nil {
-		shared.RespondError(c, err)
-		return
-	}
-	c.JSON(http.StatusOK, out)
+	shared.Respond(c, http.StatusOK, out, err)
 }
 
 // GetMe handles GET /me.
 func (ctl UserController) GetMe(c *gin.Context) {
 	u, err := ctl.getMe.Execute(c.Request.Context())
-	if err != nil {
-		shared.RespondError(c, err)
-		return
-	}
-	c.JSON(http.StatusOK, u)
+	shared.Respond(c, http.StatusOK, u, err)
 }
 
 // UpdateMe handles PATCH /me.
@@ -80,11 +68,7 @@ func (ctl UserController) UpdateMe(c *gin.Context) {
 		return
 	}
 	u, err := ctl.updateMe.Execute(c.Request.Context(), req)
-	if err != nil {
-		shared.RespondError(c, err)
-		return
-	}
-	c.JSON(http.StatusOK, u)
+	shared.Respond(c, http.StatusOK, u, err)
 }
 
 // DeleteMe handles DELETE /me → 204. The account is anonymized and soft-deleted (LGPD).

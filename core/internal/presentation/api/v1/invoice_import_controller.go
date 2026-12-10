@@ -73,7 +73,11 @@ func (ctl InvoiceImportController) Upload(c *gin.Context) {
 
 // List handles GET /imports.
 func (ctl InvoiceImportController) List(c *gin.Context) {
-	out, err := ctl.list.Execute(c.Request.Context())
+	var req dto.ListInvoiceImportsRequestDTO
+	if !shared.BindQuery(c, &req) {
+		return
+	}
+	out, err := ctl.list.Execute(c.Request.Context(), req)
 	shared.Respond(c, http.StatusOK, out, err)
 }
 

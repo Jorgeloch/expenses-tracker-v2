@@ -50,15 +50,16 @@ func toInvoiceImportDTO(imp entity.InvoiceImport) dto.InvoiceImportDTO {
 
 func toInvoiceRowDTO(r entity.InvoiceRow) dto.InvoiceRowDTO {
 	out := dto.InvoiceRowDTO{
-		Position:    r.Position,
-		Date:        valueobject.FormatDate(r.Line.Date),
-		Amount:      r.Line.Amount.String(),
-		Description: r.Line.Description,
-		CardDigits:  optionalString(r.Line.CardDigits),
-		Kind:        string(r.Line.Kind),
-		Match:       string(r.Match),
-		CardID:      application.FormatOptionalID(r.CardID),
-		ExpenseID:   application.FormatOptionalID(r.MatchedExpenseID),
+		Position:           r.Position,
+		Date:               valueobject.FormatDate(r.Line.Date),
+		Amount:             r.Line.Amount.String(),
+		Description:        r.Line.Description,
+		CardDigits:         optionalString(r.Line.CardDigits),
+		Kind:               string(r.Line.Kind),
+		Match:              string(r.Match),
+		CardID:             application.FormatOptionalID(r.CardID),
+		ExpenseID:          application.FormatOptionalID(r.MatchedExpenseID),
+		RecurringExpenseID: application.FormatOptionalID(r.MatchedRecurringExpenseID),
 	}
 	if in := r.Line.Installment; in != nil {
 		s := fmt.Sprintf("%d/%d", in.Number, in.Total)

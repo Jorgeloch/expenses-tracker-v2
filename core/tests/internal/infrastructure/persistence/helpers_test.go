@@ -14,6 +14,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jorgeloch/expreses_tracker/core/internal/application/actor"
 	"github.com/jorgeloch/expreses_tracker/core/internal/domain/entity"
+	"github.com/jorgeloch/expreses_tracker/core/internal/domain/valueobject"
 	"github.com/jorgeloch/expreses_tracker/core/internal/infrastructure/persistence"
 	"gorm.io/gorm"
 	"gorm.io/gorm/logger"
@@ -112,4 +113,70 @@ func deletedBy(t *testing.T, db *gorm.DB, table string, id uuid.UUID) *uuid.UUID
 		t.Fatalf("reading %s.deleted_by: %v", table, err)
 	}
 	return row.DeletedBy
+}
+
+// storedTag stores a tag for the user.
+func storedTag(t *testing.T, db *gorm.DB, ctx context.Context, u entity.User, name string, person bool) entity.Tag {
+	t.Helper()
+	tag, err := entity.NewTag(u.ID, name, "", person)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := (persistence.TagRepository{DB: db}).Create(ctx, tag); err != nil {
+		t.Fatalf("create tag %q: %v", name, err)
+	}
+	return tag
+}
+
+// storedExpense stores a cash expense for the user.
+func storedExpense(t *testing.T, db *gorm.DB, ctx context.Context, u entity.User, description string, d time.Time) entity.Expense {
+	t.Helper()
+	e, err := entity.NewCashExpense(u.ID, entity.ExpenseDetails{Description: description, Amount: valueobject.NewMoney(1000), Date: d})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := (persistence.ExpenseRepository{DB: db}).Create(ctx, e, nil); err != nil {
+		t.Fatalf("create expense: %v", err)
+	}
+	return e
+}
+
+// storedRule stores a rule with a description condition giving the actions.
+func storedRule(t *testing.T, db *gorm.DB, ctx context.Context, u entity.User, mutate func(*entity.TagRuleDetails), actions ...entity.RuleAction) entity.TagRule {
+	t.Helper()
+	cond, err := valueobject.NewDescriptionCondition("CONTAINS", "uber")
+	if err != nil {
+		t.Fatal(err)
+	}
+	name := "rule"
+	d := entity.TagRuleDetails{Name: &name, Conditions: &entity.RuleConditions{Description: &cond}, Actions: &actions}
+	if mutate != nil {
+		mutate(&d)
+	}
+	r, err := entity.NewTagRule(u.ID, d)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := (persistence.TagRuleRepository{DB: db}).Create(ctx, r); err != nil {
+		t.Fatalf("create rule: %v", err)
+	}
+	return r
+}
+
+func percentShare(t *testing.T, bps int) *valueobject.Share {
+	t.Helper()
+	s, err := valueobject.PercentShare(bps)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return &s
+}
+
+func amountShare(t *testing.T, cents int64) *valueobject.Share {
+	t.Helper()
+	s, err := valueobject.AmountShare(valueobject.NewMoney(cents))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return &s
 }

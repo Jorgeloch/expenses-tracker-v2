@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
+	"github.com/jorgeloch/expreses_tracker/core/internal/presentation/api/shared"
 	v1 "github.com/jorgeloch/expreses_tracker/core/internal/presentation/api/v1"
 	v1swagger "github.com/jorgeloch/expreses_tracker/core/internal/presentation/docs/v1/swagger"
 	swaggerFiles "github.com/swaggo/files"
@@ -42,6 +43,13 @@ func NewRouter(deps Deps) *gin.Engine {
 	}
 
 	v1.Mount(r, deps.V1)
+	// Unknown routes and methods answer with the error envelope too.
+	r.NoRoute(func(c *gin.Context) {
+		shared.WriteError(c, http.StatusNotFound, "not_found", "no route for "+c.Request.Method+" "+c.Request.URL.Path)
+	})
+	r.NoMethod(func(c *gin.Context) {
+		shared.WriteError(c, http.StatusMethodNotAllowed, "method_not_allowed", c.Request.Method+" is not allowed on "+c.Request.URL.Path)
+	})
 	return r
 }
 

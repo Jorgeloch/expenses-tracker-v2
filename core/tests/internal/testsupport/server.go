@@ -54,8 +54,16 @@ func NewServer(t *testing.T, opts ServerOptions) *gin.Engine {
 	})
 }
 
-// Call sends a JSON request and decodes the JSON response into a map (nil for empty bodies).
-func Call(t *testing.T, srv http.Handler, method, path, token, body string) (int, map[string]any) {
+// Envelope is a decoded response envelope (see shared.Response).
+type Envelope struct {
+	Status    string          `json:"status"`
+	Message   string          `json:"message"`
+	Data      json.RawMessage `json:"data"`
+	Timestamp string          `json:"timestamp"`
+}
+
+// Send sends a JSON request and returns the status and the raw body.
+func Send(t *testing.T, srv http.Handler, method, path, token, body string) (int, []byte) {
 	t.Helper()
 	req := httptest.NewRequest(method, path, strings.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
@@ -64,20 +72,56 @@ func Call(t *testing.T, srv http.Handler, method, path, token, body string) (int
 	}
 	rec := httptest.NewRecorder()
 	srv.ServeHTTP(rec, req)
-
-	var out map[string]any
-	if rec.Body.Len() > 0 {
-		if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil {
-			t.Fatalf("%s %s: invalid JSON %q", method, path, rec.Body.String())
-		}
-	}
-	return rec.Code, out
+	return rec.Code, rec.Body.Bytes()
 }
 
-// ErrorCode extracts error.code from an error response.
-func ErrorCode(body map[string]any) string {
-	e, _ := body["error"].(map[string]any)
-	code, _ := e["code"].(string)
+// CallEnvelope sends a JSON request and decodes the envelope, failing the test when the
+// body isn't a valid one for the status (nil for empty bodies).
+func CallEnvelope(t *testing.T, srv http.Handler, method, path, token, body string) (int, *Envelope) {
+	t.Helper()
+	status, raw := Send(t, srv, method, path, token, body)
+	if len(raw) == 0 {
+		return status, nil
+	}
+	var env Envelope
+	if err := json.Unmarshal(raw, &env); err != nil {
+		t.Fatalf("%s %s: invalid JSON %q", method, path, raw)
+	}
+	CheckEnvelope(t, status, env, raw)
+	return status, &env
+}
+
+// CheckEnvelope fails the test unless env is a well-formed envelope for status.
+func CheckEnvelope(t *testing.T, status int, env Envelope, raw []byte) {
+	t.Helper()
+	want := "success"
+	if status >= 400 {
+		want = "error"
+	}
+	ts, err := time.Parse(time.RFC3339, env.Timestamp)
+	if env.Status != want || env.Message == "" || err != nil || ts.Location() != time.UTC {
+		t.Fatalf("status %d: bad envelope %s", status, raw)
+	}
+}
+
+// Call sends a JSON request and returns the envelope's data decoded into a map (nil for
+// empty bodies). For errors the data is {"code": …}; see ErrorCode.
+func Call(t *testing.T, srv http.Handler, method, path, token, body string) (int, map[string]any) {
+	t.Helper()
+	status, env := CallEnvelope(t, srv, method, path, token, body)
+	if env == nil {
+		return status, nil
+	}
+	var out map[string]any
+	if err := json.Unmarshal(env.Data, &out); err != nil {
+		t.Fatalf("%s %s: data isn't an object: %s", method, path, env.Data)
+	}
+	return status, out
+}
+
+// ErrorCode extracts the code of an error response's data.
+func ErrorCode(data map[string]any) string {
+	code, _ := data["code"].(string)
 	return code
 }
 
@@ -96,24 +140,33 @@ func RegisterAndLogin(t *testing.T, srv http.Handler) string {
 	return body["token"].(string)
 }
 
-// CallList is Call for endpoints that return a JSON array.
+// CallList is Call for paginated listings: it returns the items of the page.
 func CallList(t *testing.T, srv http.Handler, method, path, token, body string) (int, []map[string]any) {
 	t.Helper()
-	req := httptest.NewRequest(method, path, strings.NewReader(body))
-	req.Header.Set("Content-Type", "application/json")
-	if token != "" {
-		req.Header.Set("Authorization", "Bearer "+token)
-	}
-	rec := httptest.NewRecorder()
-	srv.ServeHTTP(rec, req)
+	status, page := CallPage(t, srv, method, path, token, body)
+	return status, page.Items
+}
 
-	var out []map[string]any
-	if rec.Code < 300 {
-		if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil {
-			t.Fatalf("%s %s: not a JSON array: %q", method, path, rec.Body.String())
+// Page is a decoded page of a listing (application dto.PageDTO).
+type Page struct {
+	Items      []map[string]any `json:"items"`
+	Page       int              `json:"page"`
+	PageSize   int              `json:"pageSize"`
+	TotalItems int              `json:"totalItems"`
+	TotalPages int              `json:"totalPages"`
+}
+
+// CallPage is Call for paginated listings: it returns the page (zero for errors).
+func CallPage(t *testing.T, srv http.Handler, method, path, token, body string) (int, Page) {
+	t.Helper()
+	status, env := CallEnvelope(t, srv, method, path, token, body)
+	var page Page
+	if status < 300 && env != nil {
+		if err := json.Unmarshal(env.Data, &page); err != nil || page.Items == nil {
+			t.Fatalf("%s %s: data isn't a page: %s", method, path, env.Data)
 		}
 	}
-	return rec.Code, out
+	return status, page
 }
 
 // MustCall is Call that fails the test unless the status is want; it returns the body.

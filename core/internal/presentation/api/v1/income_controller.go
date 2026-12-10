@@ -1,6 +1,7 @@
 package v1
 
 import (
+	appdto "github.com/jorgeloch/expreses_tracker/core/internal/application/dto"
 	"net/http"
 
 	"github.com/gin-gonic/gin"
@@ -12,6 +13,7 @@ import (
 
 // IncomeController implements docs.IncomeController.
 type IncomeController struct {
+	setTags         income.SetIncomeTags
 	create          income.CreateIncome
 	list            income.ListIncomes
 	get             income.GetIncome
@@ -27,7 +29,7 @@ var _ docs.IncomeController = IncomeController{}
 
 // NewIncomeController builds the controller from the v1 dependencies.
 func NewIncomeController(deps Deps) IncomeController {
-	return IncomeController{
+	return IncomeController{setTags: deps.SetIncomeTags,
 		create:          deps.CreateIncome,
 		list:            deps.ListIncomes,
 		get:             deps.GetIncome,
@@ -68,7 +70,12 @@ func (ctl IncomeController) Get(c *gin.Context) {
 
 // Series handles GET /incomes/:id/series.
 func (ctl IncomeController) Series(c *gin.Context) {
-	out, err := ctl.series.Execute(c.Request.Context(), c.Param("id"))
+	var req dto.GetIncomeSeriesRequestDTO
+	if !shared.BindQuery(c, &req) {
+		return
+	}
+	req.ID = c.Param("id")
+	out, err := ctl.series.Execute(c.Request.Context(), req)
 	shared.Respond(c, http.StatusOK, out, err)
 }
 
@@ -112,4 +119,15 @@ func (ctl IncomeController) SetOccurrence(c *gin.Context) {
 // ClearOccurrence handles DELETE /incomes/:id/occurrences/:date.
 func (ctl IncomeController) ClearOccurrence(c *gin.Context) {
 	shared.RespondNoContent(c, ctl.clearOccurrence.Execute(c.Request.Context(), c.Param("id"), c.Param("date")))
+}
+
+// SetTags handles PUT /incomes/:id/tags.
+func (ctl IncomeController) SetTags(c *gin.Context) {
+	var req appdto.SetItemTagsRequestDTO
+	if !shared.BindJSON(c, &req) {
+		return
+	}
+	req.ID = c.Param("id")
+	out, err := ctl.setTags.Execute(c.Request.Context(), req)
+	shared.Respond(c, http.StatusOK, out, err)
 }

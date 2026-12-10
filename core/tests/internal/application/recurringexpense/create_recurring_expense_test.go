@@ -42,3 +42,19 @@ func TestCreateRecurringExpenseOnACard(t *testing.T) {
 		t.Errorf("another user's account = %v, want not found", err)
 	}
 }
+
+func TestCreateRecurringExpenseRunsTheTagRules(t *testing.T) {
+	f := newFixture()
+	ctx, _ := ts.UserContext(t)
+	f.rule(t, ctx, "rent", f.tag(t, ctx, "Home", false))
+	got := f.rent(t, ctx)
+	if len(got.Tags) != 1 || got.Tags[0].Name != "Home" || got.Tags[0].Source != "RULE" {
+		t.Errorf("tags = %+v", got.Tags)
+	}
+	other, err := f.create.Execute(ctx, dto.CreateRecurringExpenseRequestDTO{
+		Description: "Gym", Amount: "10", Recurrence: appdto.RecurrenceDTO{Frequency: "MONTHLY", Interval: 1, Start: "2026-01-10"},
+	})
+	if err != nil || other.Tags == nil || len(other.Tags) != 0 {
+		t.Errorf("no matching rule: %#v, %v; want []", other.Tags, err)
+	}
+}

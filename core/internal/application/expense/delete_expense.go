@@ -5,12 +5,15 @@ import (
 
 	"github.com/jorgeloch/expreses_tracker/core/internal/application"
 	"github.com/jorgeloch/expreses_tracker/core/internal/application/actor"
+	"github.com/jorgeloch/expreses_tracker/core/internal/application/tagging"
 	"github.com/jorgeloch/expreses_tracker/core/internal/domain/repository"
+	"github.com/jorgeloch/expreses_tracker/core/internal/domain/valueobject"
 )
 
-// DeleteExpense soft-deletes an expense and its installments.
+// DeleteExpense soft-deletes an expense, its installments and its tags.
 type DeleteExpense struct {
 	Expenses repository.IExpenseRepository
+	Tagger   tagging.Tagger
 	Tx       application.TxManager
 }
 
@@ -25,6 +28,9 @@ func (uc DeleteExpense) Execute(ctx context.Context, id string) error {
 		return err
 	}
 	return uc.Tx.WithinTx(ctx, func(ctx context.Context) error {
-		return uc.Expenses.SoftDelete(ctx, userID, expenseID)
+		if err := uc.Expenses.SoftDelete(ctx, userID, expenseID); err != nil {
+			return err
+		}
+		return uc.Tagger.Remove(ctx, userID, valueobject.TaggedExpense, expenseID)
 	})
 }

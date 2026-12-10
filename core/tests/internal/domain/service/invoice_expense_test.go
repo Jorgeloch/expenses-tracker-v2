@@ -1,6 +1,7 @@
 package service_test
 
 import (
+	"strings"
 	"testing"
 	"time"
 
@@ -32,5 +33,35 @@ func TestExpenseFromInvoiceRow(t *testing.T) {
 	e, ins, err = service.ExpenseFromInvoiceRow(a, nil, fee, nov, importID)
 	if err != nil || e.Kind != vo.Fee || e.CardID != nil || len(ins) != 1 || ins[0].Competence != nov {
 		t.Errorf("fee = %+v %+v, %v", e, ins, err)
+	}
+}
+
+func TestInvoiceRowAmountAndDescription(t *testing.T) {
+	single := line("nubank", date(2026, 10, 5), 5010, "Market", "9420", vo.Purchase, 0, 0)
+	if got := service.InvoiceRowAmount(single); got != cents(5010) {
+		t.Errorf("single = %v, want 50.10", got)
+	}
+	// A k/N row is one installment of a purchase of N of them.
+	installment := line("nubank", date(2026, 10, 12), 23684, "Latam", "9420", vo.Purchase, 1, 3)
+	if got := service.InvoiceRowAmount(installment); got != cents(71052) {
+		t.Errorf("1/3 = %v, want 710.52", got)
+	}
+
+	a := newAccount(t, 1, 9)
+	importID, _ := vo.GenerateID()
+	nov := ym(2026, time.November)
+	for _, l := range []vo.InvoiceLine{single, installment} {
+		e, _, err := service.ExpenseFromInvoiceRow(a, nil, entity.InvoiceRow{Line: l}, nov, importID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if e.Amount != service.InvoiceRowAmount(l) || e.Description != service.InvoiceRowDescription(l) {
+			t.Errorf("the expense (%v, %q) differs from what the preview computes (%v, %q)", e.Amount, e.Description, service.InvoiceRowAmount(l), service.InvoiceRowDescription(l))
+		}
+	}
+
+	long := line("nubank", date(2026, 10, 5), 100, strings.Repeat("é", entity.MaxDescriptionLength+20), "", vo.Purchase, 0, 0)
+	if got := []rune(service.InvoiceRowDescription(long)); len(got) != entity.MaxDescriptionLength {
+		t.Errorf("a long description is cut to %d runes, got %d", entity.MaxDescriptionLength, len(got))
 	}
 }

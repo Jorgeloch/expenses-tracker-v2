@@ -2,9 +2,11 @@ package recurringexpense
 
 import (
 	"context"
+	"fmt"
 
 	"github.com/jorgeloch/expreses_tracker/core/internal/application"
 	"github.com/jorgeloch/expreses_tracker/core/internal/application/actor"
+	"github.com/jorgeloch/expreses_tracker/core/internal/domain/domainerr"
 	"github.com/jorgeloch/expreses_tracker/core/internal/domain/entity"
 	"github.com/jorgeloch/expreses_tracker/core/internal/domain/repository"
 	"github.com/jorgeloch/expreses_tracker/core/internal/domain/valueobject"
@@ -23,4 +25,17 @@ func findRecurringExpense(ctx context.Context, expenses repository.IRecurringExp
 	}
 	expense, err := expenses.FindByID(ctx, userID, expenseID)
 	return userID, expense, err
+}
+
+// latestSegment returns the newest segment of the series: its amount is what the series'
+// person shares are measured against.
+func latestSegment(ctx context.Context, expenses repository.IRecurringExpenseRepository, userID, seriesID valueobject.ID) (entity.RecurringExpense, error) {
+	series, err := expenses.ListBySeries(ctx, userID, seriesID)
+	if err != nil {
+		return entity.RecurringExpense{}, err
+	}
+	if len(series) == 0 {
+		return entity.RecurringExpense{}, fmt.Errorf("%w: recurring expense", domainerr.ErrNotFound)
+	}
+	return series[len(series)-1], nil
 }

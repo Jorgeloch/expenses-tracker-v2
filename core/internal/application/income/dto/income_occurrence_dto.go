@@ -1,5 +1,7 @@
 package dto
 
+import appdto "github.com/jorgeloch/expreses_tracker/core/internal/application/dto"
+
 // IncomeOccurrenceDTO is one dated income in a range: a standalone income, or one
 // occurrence of a recurring series after its overrides.
 type IncomeOccurrenceDTO struct {
@@ -11,4 +13,6 @@ type IncomeOccurrenceDTO struct {
 	Recurring   bool   `json:"recurring" example:"true"`
 	// Overridden is true when this occurrence's amount was changed on its own.
 	Overridden bool `json:"overridden" example:"false"`
+	// Tags are the series' tags; always present, possibly empty.
+	Tags []appdto.ItemTagDTO `json:"tags"`
 } //@name IncomeOccurrence

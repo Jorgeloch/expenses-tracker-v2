@@ -4,16 +4,18 @@ import (
 	"context"
 
 	"github.com/jorgeloch/expreses_tracker/core/internal/application"
+	"github.com/jorgeloch/expreses_tracker/core/internal/application/tagging"
 	"github.com/jorgeloch/expreses_tracker/core/internal/domain/entity"
 	"github.com/jorgeloch/expreses_tracker/core/internal/domain/repository"
 	"github.com/jorgeloch/expreses_tracker/core/internal/domain/valueobject"
 )
 
-// DeleteRecurringExpense soft-deletes the whole series (every segment and their
-// overrides). To end a series but keep its past, use StopRecurringExpense.
+// DeleteRecurringExpense soft-deletes the whole series (every segment, their overrides
+// and the series' tags). To end a series but keep its past, use StopRecurringExpense.
 type DeleteRecurringExpense struct {
 	RecurringExpenses repository.IRecurringExpenseRepository
 	Overrides         repository.IOccurrenceOverrideRepository
+	Tagger            tagging.Tagger
 	Tx                application.TxManager
 }
 
@@ -35,6 +37,9 @@ func (uc DeleteRecurringExpense) Execute(ctx context.Context, id string) error {
 		if err := uc.Overrides.DeleteByParents(ctx, entity.OverrideOfRecurringExpense, ids); err != nil {
 			return err
 		}
-		return uc.RecurringExpenses.SoftDeleteSeries(ctx, userID, expense.SeriesID)
+		if err := uc.RecurringExpenses.SoftDeleteSeries(ctx, userID, expense.SeriesID); err != nil {
+			return err
+		}
+		return uc.Tagger.Remove(ctx, userID, valueobject.TaggedRecurringExpense, expense.SeriesID)
 	})
 }

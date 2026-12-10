@@ -150,6 +150,10 @@ func buildRouter(db *gorm.DB, cfg config.Config, imports v1.ImportServices) (htt
 		RecurringExpenses: persistence.RecurringExpenseRepository{DB: db},
 		Overrides:         persistence.OccurrenceOverrideRepository{DB: db},
 		InvoiceImports:    persistence.InvoiceImportRepository{DB: db},
+		Tags:              persistence.TagRepository{DB: db},
+		TagRules:          persistence.TagRuleRepository{DB: db},
+		TagAssignments:    persistence.TagAssignmentRepository{DB: db},
+		AccountData:       persistence.AccountDataRepository{DB: db},
 		Tx:                persistence.TxManager{DB: db},
 	}, v1.Services{
 		Hasher:    hasher,

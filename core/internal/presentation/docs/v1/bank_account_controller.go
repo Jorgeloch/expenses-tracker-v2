@@ -13,7 +13,7 @@ type BankAccountController interface {
 	//	@Produce		json
 	//	@Security		BearerAuth
 	//	@Param			body	body		dto.CreateBankAccountRequestDTO	true	"New account"
-	//	@Success		201		{object}	dto.BankAccountDTO
+	//	@Success		201		{object}	shared.Response{data=dto.BankAccountDTO}
 	//	@Failure		400		{object}	shared.ErrorResponse	"Malformed JSON"
 	//	@Failure		401		{object}	shared.ErrorResponse
 	//	@Failure		422		{object}	shared.ErrorResponse	"Unknown bank or invalid days"
@@ -26,7 +26,9 @@ type BankAccountController interface {
 	//	@Tags		bank-accounts
 	//	@Produce	json
 	//	@Security	BearerAuth
-	//	@Success	200	{array}		dto.BankAccountDTO
+	//	@Param	page	query	int	false	"Page number (default 1)"	minimum(1)
+	//	@Param	pageSize	query	int	false	"Items per page (default 20, at most 100)"	minimum(1)	maximum(100)
+	//	@Success	200	{object}	shared.Response{data=shared.Page{items=[]dto.BankAccountDTO}}
 	//	@Failure	401	{object}	shared.ErrorResponse
 	//	@Router		/bank-accounts [get]
 	List(c *gin.Context)
@@ -38,7 +40,7 @@ type BankAccountController interface {
 	//	@Produce	json
 	//	@Security	BearerAuth
 	//	@Param		id	path		string	true	"Bank account ID"
-	//	@Success	200	{object}	dto.BankAccountDTO
+	//	@Success	200	{object}	shared.Response{data=dto.BankAccountDTO}
 	//	@Failure	401	{object}	shared.ErrorResponse
 	//	@Failure	404	{object}	shared.ErrorResponse
 	//	@Router		/bank-accounts/{id} [get]
@@ -54,7 +56,7 @@ type BankAccountController interface {
 	//	@Security		BearerAuth
 	//	@Param			id		path		string							true	"Bank account ID"
 	//	@Param			body	body		dto.UpdateBankAccountRequestDTO	true	"Fields to change"
-	//	@Success		200		{object}	dto.BankAccountDTO
+	//	@Success		200		{object}	shared.Response{data=dto.BankAccountDTO}
 	//	@Failure		400		{object}	shared.ErrorResponse	"Malformed JSON"
 	//	@Failure		401		{object}	shared.ErrorResponse
 	//	@Failure		404		{object}	shared.ErrorResponse

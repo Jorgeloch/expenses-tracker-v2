@@ -6,7 +6,9 @@ import (
 
 	"github.com/jorgeloch/expreses_tracker/core/internal/domain/domainerr"
 	"github.com/jorgeloch/expreses_tracker/core/internal/domain/entity"
+	"github.com/jorgeloch/expreses_tracker/core/internal/domain/repository"
 	"github.com/jorgeloch/expreses_tracker/core/internal/infrastructure/persistence"
+	ts "github.com/jorgeloch/expreses_tracker/core/tests/internal/testsupport"
 )
 
 func TestCardRepositoryLastDigitsAreUniquePerLiveAccount(t *testing.T) {
@@ -38,14 +40,14 @@ func TestCardRepositoryLastDigitsAreUniquePerLiveAccount(t *testing.T) {
 	if err := repo.Create(ctx, dup); err != nil {
 		t.Errorf("digits of a deleted card should be reusable: %v", err)
 	}
-	if cards, _ := repo.ListByBankAccount(ctx, me.ID, a.ID); len(cards) != 2 || cards[0].LastDigits != "2265" {
+	if cards, _ := ts.Rows(repo.ListByBankAccount(ctx, me.ID, a.ID, repository.All)); len(cards) != 2 || cards[0].LastDigits != "2265" {
 		t.Errorf("ListByBankAccount = %+v", cards)
 	}
 
 	if err := repo.SoftDeleteByBankAccount(ctx, me.ID, a.ID); err != nil {
 		t.Fatalf("SoftDeleteByBankAccount: %v", err)
 	}
-	if cards, _ := repo.ListByBankAccount(ctx, me.ID, a.ID); len(cards) != 0 {
+	if cards, _ := ts.Rows(repo.ListByBankAccount(ctx, me.ID, a.ID, repository.All)); len(cards) != 0 {
 		t.Errorf("%d cards left after the cascade", len(cards))
 	}
 }

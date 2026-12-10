@@ -2,6 +2,7 @@ package income_test
 
 import (
 	"errors"
+	appdto "github.com/jorgeloch/expreses_tracker/core/internal/application/dto"
 	"testing"
 
 	"github.com/jorgeloch/expreses_tracker/core/internal/application/income/dto"
@@ -48,6 +49,61 @@ func TestListIncomesNeedsAValidRange(t *testing.T) {
 	} {
 		if _, err := f.list.Execute(ctx, in); !errors.Is(err, domainerr.ErrValidation) {
 			t.Errorf("%s: want validation error, got %v", name, err)
+		}
+	}
+}
+
+func TestListIncomesCarriesTagsAndFiltersByThem(t *testing.T) {
+	f := newFixture()
+	ctx, _ := ts.UserContext(t)
+	other, _ := ts.UserContext(t)
+	a, b := f.tag(t, ctx, "a", false), f.tag(t, ctx, "b", false)
+	theirs := f.tag(t, other, "a", false)
+	salary := f.salary(t, ctx)
+	gift := f.mustCreate(t, ctx, dto.CreateIncomeRequestDTO{Description: "Gift", Amount: "10.00", Date: ts.Ptr("2026-02-10")})
+	_, _ = f.setTags.Execute(ctx, appdto.SetItemTagsRequestDTO{ID: salary.ID, Tags: tagRefs(a, b)})
+	_, _ = f.setTags.Execute(ctx, appdto.SetItemTagsRequestDTO{ID: gift.ID, Tags: tagRefs(a)})
+
+	all := f.occurrences(t, ctx, "2026-01-01", "2026-03-31")
+	if len(all) != 4 {
+		t.Fatalf("occurrences = %d, want 3 salaries and the gift", len(all))
+	}
+	for _, o := range all {
+		want := 2
+		if o.Description == "Gift" {
+			want = 1
+		}
+		if o.Tags == nil || len(o.Tags) != want {
+			t.Errorf("%s %s tags = %+v, want %d (series tags)", o.Description, o.Date, o.Tags, want)
+		}
+	}
+
+	filter := func(tags, match string, from, to string) []dto.IncomeOccurrenceDTO {
+		t.Helper()
+		got, err := ts.Items(f.list.Execute(ctx, dto.ListIncomesRequestDTO{From: from, To: to,
+			TagFilterRequestDTO: appdto.TagFilterRequestDTO{Tags: tags, TagMatch: match}}))
+		if err != nil {
+			t.Fatalf("filter: %v", err)
+		}
+		return got
+	}
+	if got := filter(a.ID.String(), "", "2026-01-01", "2026-03-31"); len(got) != 4 {
+		t.Errorf("any(a) = %d, want 4", len(got))
+	}
+	if got := filter(a.ID.String()+","+b.ID.String(), "all", "2026-01-01", "2026-03-31"); len(got) != 3 {
+		t.Errorf("all(a, b) = %d, want the 3 salaries", len(got))
+	}
+	if got := filter(b.ID.String(), "", "2026-01-01", "2026-03-31"); len(got) != 3 || got[0].Description != "Salary" {
+		t.Errorf("any(b) = %+v", got)
+	}
+	if got := filter(theirs.ID.String(), "", "2026-01-01", "2026-03-31"); len(got) != 0 {
+		t.Errorf("another user's tag matches %d", len(got))
+	}
+	for name, in := range map[string]appdto.TagFilterRequestDTO{
+		"bad match": {Tags: a.ID.String(), TagMatch: "some"}, "malformed": {Tags: "x"},
+	} {
+		if _, err := f.list.Execute(ctx, dto.ListIncomesRequestDTO{From: "2026-01-01", To: "2026-03-31", TagFilterRequestDTO: in}); !errors.Is(err, domainerr.ErrValidation) {
+			t.Errorf("%s = %v, want validation error", name, err)
 		}
 	}
 }

@@ -1,5 +1,28 @@
 basePath: /api/v1
 definitions:
+  ApplyTagRulesRequest:
+    properties:
+      from:
+        example: "2026-01-01"
+        format: date
+        type: string
+      to:
+        example: "2026-12-31"
+        format: date
+        type: string
+    type: object
+  ApplyTagRulesResponse:
+    properties:
+      added:
+        example: 12
+        type: integer
+      removed:
+        example: 0
+        type: integer
+      updated:
+        example: 1
+        type: integer
+    type: object
   Bank:
     properties:
       code:
@@ -27,6 +50,21 @@ definitions:
         example: Personal
         type: string
     type: object
+  BillTotal:
+    properties:
+      bankAccountId:
+        example: 0193a5c2-7d4e-7b1a-9f3c-2b8e4d6a1c01
+        type: string
+      bankCode:
+        example: nubank
+        type: string
+      nickname:
+        example: PJ
+        type: string
+      total:
+        example: "2401.90"
+        type: string
+    type: object
   Card:
     properties:
       bankAccountId:
@@ -45,15 +83,21 @@ definitions:
   ConfirmInvoiceImportRequest:
     properties:
       rows:
-        example:
-        - 0
-        - 1
-        - 4
         items:
-          type: integer
+          $ref: '#/definitions/ConfirmInvoiceRow'
         type: array
     required:
     - rows
+    type: object
+  ConfirmInvoiceRow:
+    properties:
+      position:
+        example: 3
+        type: integer
+      tags:
+        items:
+          $ref: '#/definitions/TagRef'
+        type: array
     type: object
   CreateBankAccountRequest:
     properties:
@@ -180,20 +224,95 @@ definitions:
     - description
     - recurrence
     type: object
+  CreateTagRequest:
+    properties:
+      color:
+        example: '#1a2b3c'
+        type: string
+      isPerson:
+        example: true
+        type: boolean
+      name:
+        example: Luiza
+        maxLength: 50
+        type: string
+    required:
+    - name
+    type: object
+  CreateTagRuleRequest:
+    properties:
+      actions:
+        items:
+          $ref: '#/definitions/TagRef'
+        type: array
+      appliesTo:
+        enum:
+        - EXPENSE
+        - RECURRING_EXPENSE
+        - INCOME
+        - ANY
+        example: ANY
+        type: string
+      conditions:
+        $ref: '#/definitions/RuleConditions'
+      enabled:
+        example: true
+        type: boolean
+      name:
+        example: Uber rides for Luiza
+        maxLength: 100
+        type: string
+      priority:
+        description: 'Priority orders the rules: a lower number wins when two rules
+          give the same tag; ties go to the older rule.'
+        example: 0
+        minimum: 0
+        type: integer
+    required:
+    - actions
+    - conditions
+    - name
+    type: object
+  DescriptionCondition:
+    properties:
+      op:
+        enum:
+        - CONTAINS
+        - STARTS_WITH
+        - EQUALS
+        example: CONTAINS
+        type: string
+      value:
+        example: uber
+        maxLength: 100
+        type: string
+    required:
+    - op
+    - value
+    type: object
   Error:
     properties:
-      error:
-        $ref: '#/definitions/ErrorDetail'
-    type: object
-  ErrorDetail:
-    properties:
-      code:
-        description: 'One of: bad_request, validation_error, unauthorized, not_found,
-          conflict, internal_error.'
-        example: validation_error
-        type: string
+      data:
+        $ref: '#/definitions/ErrorData'
       message:
         example: 'validation error: name must be provided'
+        type: string
+      status:
+        enum:
+        - error
+        example: error
+        type: string
+      timestamp:
+        example: "2026-12-08T14:03:00Z"
+        type: string
+    type: object
+  ErrorData:
+    properties:
+      code:
+        description: |-
+          One of: bad_request, validation_error, unauthorized, not_found, method_not_allowed,
+          conflict, unavailable, internal_error.
+        example: validation_error
         type: string
     type: object
   Expense:
@@ -245,6 +364,33 @@ definitions:
           INVOICE).
         example: 0193a5c2-7d4e-7b1a-9f3c-2b8e4d6a1c10
         type: string
+      tags:
+        description: Tags are the expense's tags, by name; always present, possibly
+          empty.
+        items:
+          $ref: '#/definitions/ItemTag'
+        type: array
+    type: object
+  ExpenseBreakdown:
+    properties:
+      bills:
+        description: Bills are the bills due this month, one per bank account.
+        items:
+          $ref: '#/definitions/BillTotal'
+        type: array
+      cash:
+        description: Cash is the cash expenses net of cash refunds.
+        example: "420.00"
+        type: string
+      recurring:
+        description: Recurring is the recurring expenses not charged to a bank account.
+        example: "1500.00"
+        type: string
+      refunds:
+        description: 'Refunds is informational: it is already subtracted from cash
+          and the bills.'
+        example: "50.00"
+        type: string
     type: object
   Income:
     properties:
@@ -268,6 +414,21 @@ definitions:
         type: boolean
       seriesId:
         example: 0193a5c2-7d4e-7b1a-9f3c-2b8e4d6a1c04
+        type: string
+      tags:
+        description: Tags are the series' tags (shared by every segment); always present,
+          possibly empty.
+        items:
+          $ref: '#/definitions/ItemTag'
+        type: array
+    type: object
+  IncomeBreakdown:
+    properties:
+      recurring:
+        example: "6200.00"
+        type: string
+      standalone:
+        example: "300.00"
         type: string
     type: object
   IncomeOccurrence:
@@ -296,6 +457,11 @@ definitions:
       seriesId:
         example: 0193a5c2-7d4e-7b1a-9f3c-2b8e4d6a1c04
         type: string
+      tags:
+        description: Tags are the series' tags; always present, possibly empty.
+        items:
+          $ref: '#/definitions/ItemTag'
+        type: array
     type: object
   Installment:
     properties:
@@ -440,6 +606,19 @@ definitions:
       position:
         example: 3
         type: integer
+      recurringExpenseId:
+        description: |-
+          RecurringExpenseID is set instead of expenseId when the row is a charge of a recurring
+          expense of the account (a subscription): it is already counted, so it can't be added.
+        example: 0193a5c2-7d4e-7b1a-9f3c-2b8e4d6a1c04
+        type: string
+      suggestedTags:
+        description: |-
+          SuggestedTags are the tags the tag rules would give the expense if this MISSING or
+          UNKNOWN_CARD row were added now; computed on each read, never stored.
+        items:
+          $ref: '#/definitions/ItemTag'
+        type: array
     type: object
   InvoiceUpload:
     properties:
@@ -451,6 +630,32 @@ definitions:
         - QUEUED
         - FAILED
         example: QUEUED
+        type: string
+    type: object
+  ItemTag:
+    properties:
+      color:
+        example: '#1a2b3c'
+        type: string
+      isPerson:
+        example: true
+        type: boolean
+      name:
+        example: Luiza
+        type: string
+      ruleId:
+        example: 0193a5c2-7d4e-7b1a-9f3c-2b8e4d6a1c21
+        type: string
+      share:
+        $ref: '#/definitions/Share'
+      source:
+        enum:
+        - MANUAL
+        - RULE
+        example: RULE
+        type: string
+      tagId:
+        example: 0193a5c2-7d4e-7b1a-9f3c-2b8e4d6a1c20
         type: string
     type: object
   LoginRequest:
@@ -472,6 +677,243 @@ definitions:
         type: string
       user:
         $ref: '#/definitions/User'
+    type: object
+  MonthProjection:
+    properties:
+      balance:
+        example: "3378.10"
+        type: string
+      breakdown:
+        $ref: '#/definitions/ProjectionBreakdown'
+      competence:
+        example: 2026-12
+        type: string
+      expenses:
+        example: "4321.90"
+        type: string
+      income:
+        example: "6500.00"
+        type: string
+      previousBalance:
+        example: "1200.00"
+        type: string
+      status:
+        enum:
+        - PAST
+        - CURRENT
+        - FUTURE
+        example: CURRENT
+        type: string
+    type: object
+  Page:
+    properties:
+      items:
+        items: {}
+        type: array
+      page:
+        example: 1
+        type: integer
+      pageSize:
+        example: 20
+        type: integer
+      totalItems:
+        example: 57
+        type: integer
+      totalPages:
+        example: 3
+        type: integer
+    type: object
+  Projection:
+    properties:
+      bounds:
+        $ref: '#/definitions/ProjectionBounds'
+      months:
+        items:
+          $ref: '#/definitions/MonthProjection'
+        type: array
+      page:
+        $ref: '#/definitions/ProjectionPage'
+    type: object
+  ProjectionBounds:
+    properties:
+      first:
+        example: 2025-06
+        type: string
+      last:
+        example: 2027-11
+        type: string
+    type: object
+  ProjectionBreakdown:
+    properties:
+      expenses:
+        $ref: '#/definitions/ExpenseBreakdown'
+      income:
+        $ref: '#/definitions/IncomeBreakdown'
+    type: object
+  ProjectionItem:
+    properties:
+      amount:
+        description: |-
+          Amount is signed as it affects the balance: incomes and refunds are positive,
+          expenses negative.
+        example: "-100.00"
+        type: string
+      bankAccountId:
+        example: 0193a5c2-7d4e-7b1a-9f3c-2b8e4d6a1c01
+        type: string
+      cardId:
+        example: 0193a5c2-7d4e-7b1a-9f3c-2b8e4d6a1c02
+        type: string
+      date:
+        description: Date is the income or occurrence date, or the purchase date of
+          an installment.
+        example: "2026-11-20"
+        format: date
+        type: string
+      description:
+        example: Phone
+        type: string
+      installment:
+        example: 1/3
+        type: string
+      kind:
+        enum:
+        - INCOME
+        - RECURRING_INCOME
+        - CASH_EXPENSE
+        - INSTALLMENT
+        - RECURRING_EXPENSE
+        example: INSTALLMENT
+        type: string
+      overridden:
+        description: Overridden is set on occurrences whose amount was changed for
+          that date.
+        example: false
+        type: boolean
+      refund:
+        example: false
+        type: boolean
+      sourceId:
+        description: SourceID is the income, expense or recurring expense the item
+          comes from.
+        example: 0193a5c2-7d4e-7b1a-9f3c-2b8e4d6a1c03
+        type: string
+    type: object
+  ProjectionMonth:
+    properties:
+      items:
+        description: Items are ordered by date; their amounts add up to income − expenses.
+        items:
+          $ref: '#/definitions/ProjectionItem'
+        type: array
+      summary:
+        $ref: '#/definitions/MonthProjection'
+    type: object
+  ProjectionPage:
+    properties:
+      from:
+        example: 2026-12
+        type: string
+      next:
+        description: Next is the `from` of the next page, or null when the requested
+          range is done.
+        example: 2027-01
+        type: string
+      to:
+        example: 2026-12
+        type: string
+    type: object
+  Receivable:
+    properties:
+      balance:
+        example: "236.84"
+        type: string
+      color:
+        example: '#1a2b3c'
+        type: string
+      due:
+        example: "236.84"
+        type: string
+      name:
+        example: Luiza
+        type: string
+      repaid:
+        example: "0.00"
+        type: string
+      tagId:
+        example: 0193a5c2-7d4e-7b1a-9f3c-2b8e4d6a1c20
+        type: string
+      upcoming:
+        example: "473.68"
+        type: string
+    type: object
+  ReceivableLine:
+    properties:
+      amount:
+        description: |-
+          Amount is the person's part: what they owe (negative for refunds) or the repayment
+          credited to them.
+        example: "118.42"
+        type: string
+      date:
+        description: Date is the income or occurrence date, or the purchase date of
+          an installment.
+        example: "2026-11-20"
+        format: date
+        type: string
+      description:
+        example: Phone
+        type: string
+      installment:
+        example: 1/3
+        type: string
+      itemAmount:
+        description: ItemAmount is the full installment, occurrence or income amount
+          (positive).
+        example: "236.84"
+        type: string
+      kind:
+        enum:
+        - INCOME
+        - RECURRING_INCOME
+        - CASH_EXPENSE
+        - INSTALLMENT
+        - RECURRING_EXPENSE
+        example: INSTALLMENT
+        type: string
+      month:
+        description: Month is the bill month for items on a bill, the month of the
+          date otherwise.
+        example: 2026-12
+        type: string
+      overridden:
+        example: false
+        type: boolean
+      refund:
+        example: false
+        type: boolean
+      seriesId:
+        description: SeriesID is set on recurring lines.
+        example: 0193a5c2-7d4e-7b1a-9f3c-2b8e4d6a1c03
+        type: string
+      share:
+        allOf:
+        - $ref: '#/definitions/Share'
+        description: Share is the share used; omitted when the person owes the whole
+          amount, and on repayments.
+      sourceId:
+        description: SourceID is the expense, income or recurring expense segment
+          the line comes from.
+        example: 0193a5c2-7d4e-7b1a-9f3c-2b8e4d6a1c03
+        type: string
+      status:
+        enum:
+        - DUE
+        - UPCOMING
+        - RECEIVED
+        - EXPECTED
+        example: DUE
+        type: string
     type: object
   Recurrence:
     properties:
@@ -522,6 +964,12 @@ definitions:
       seriesId:
         example: 0193a5c2-7d4e-7b1a-9f3c-2b8e4d6a1c05
         type: string
+      tags:
+        description: Tags are the series' tags (shared by every segment); always present,
+          possibly empty.
+        items:
+          $ref: '#/definitions/ItemTag'
+        type: array
     type: object
   RecurringExpenseOccurrence:
     properties:
@@ -552,6 +1000,11 @@ definitions:
       seriesId:
         example: 0193a5c2-7d4e-7b1a-9f3c-2b8e4d6a1c05
         type: string
+      tags:
+        description: Tags are the series' tags; always present, possibly empty.
+        items:
+          $ref: '#/definitions/ItemTag'
+        type: array
     type: object
   RegisterRequest:
     properties:
@@ -579,6 +1032,33 @@ definitions:
       user:
         $ref: '#/definitions/User'
     type: object
+  Response:
+    properties:
+      data: {}
+      message:
+        description: Message is the status text ("OK", "Created", "Accepted").
+        example: OK
+        type: string
+      status:
+        enum:
+        - success
+        example: success
+        type: string
+      timestamp:
+        example: "2026-12-08T14:03:00Z"
+        type: string
+    type: object
+  RuleConditions:
+    properties:
+      bankAccountId:
+        example: 0193a5c2-7d4e-7b1a-9f3c-2b8e4d6a1c01
+        type: string
+      cardId:
+        example: 0193a5c2-7d4e-7b1a-9f3c-2b8e4d6a1c02
+        type: string
+      description:
+        $ref: '#/definitions/DescriptionCondition'
+    type: object
   SetIncomeOccurrenceRequest:
     properties:
       amount:
@@ -588,6 +1068,15 @@ definitions:
         example: false
         type: boolean
     type: object
+  SetItemTagsRequest:
+    properties:
+      tags:
+        items:
+          $ref: '#/definitions/TagRef'
+        type: array
+    required:
+    - tags
+    type: object
   SetRecurringExpenseOccurrenceRequest:
     properties:
       amount:
@@ -596,6 +1085,15 @@ definitions:
       skipped:
         example: false
         type: boolean
+    type: object
+  Share:
+    properties:
+      amount:
+        example: "40.00"
+        type: string
+      percent:
+        example: "50"
+        type: string
     type: object
   StopIncomeRequest:
     properties:
@@ -616,6 +1114,83 @@ definitions:
         type: string
     required:
     - end
+    type: object
+  Tag:
+    properties:
+      color:
+        example: '#1a2b3c'
+        type: string
+      id:
+        example: 0193a5c2-7d4e-7b1a-9f3c-2b8e4d6a1c20
+        type: string
+      isPerson:
+        example: true
+        type: boolean
+      name:
+        example: Luiza
+        type: string
+    type: object
+  TagRef:
+    properties:
+      share:
+        $ref: '#/definitions/Share'
+      tagId:
+        example: 0193a5c2-7d4e-7b1a-9f3c-2b8e4d6a1c20
+        type: string
+    required:
+    - tagId
+    type: object
+  TagRule:
+    properties:
+      actions:
+        items:
+          $ref: '#/definitions/TagRef'
+        type: array
+      appliesTo:
+        enum:
+        - EXPENSE
+        - RECURRING_EXPENSE
+        - INCOME
+        - ANY
+        example: ANY
+        type: string
+      conditions:
+        $ref: '#/definitions/RuleConditions'
+      enabled:
+        example: true
+        type: boolean
+      id:
+        example: 0193a5c2-7d4e-7b1a-9f3c-2b8e4d6a1c21
+        type: string
+      name:
+        example: Uber rides for Luiza
+        type: string
+      priority:
+        description: 'Priority: a lower number wins when two rules give the same tag;
+          ties go to the older rule.'
+        example: 0
+        type: integer
+    type: object
+  TagTotal:
+    properties:
+      color:
+        example: '#1a2b3c'
+        type: string
+      expenses:
+        example: "236.84"
+        type: string
+      incomes:
+        example: "0.00"
+        type: string
+      isPerson:
+        example: false
+        type: boolean
+      name:
+        example: Trip
+        type: string
+      tagId:
+        example: 0193a5c2-7d4e-7b1a-9f3c-2b8e4d6a1c20
+        type: string
     type: object
   UpdateBankAccountRequest:
     properties:
@@ -686,6 +1261,49 @@ definitions:
       recurrence:
         $ref: '#/definitions/Recurrence'
     type: object
+  UpdateTagRequest:
+    properties:
+      color:
+        example: '#1a2b3c'
+        type: string
+      isPerson:
+        example: true
+        type: boolean
+      name:
+        example: Luiza
+        maxLength: 50
+        type: string
+    type: object
+  UpdateTagRuleRequest:
+    properties:
+      actions:
+        items:
+          $ref: '#/definitions/TagRef'
+        type: array
+      appliesTo:
+        enum:
+        - EXPENSE
+        - RECURRING_EXPENSE
+        - INCOME
+        - ANY
+        example: ANY
+        type: string
+      conditions:
+        $ref: '#/definitions/RuleConditions'
+      enabled:
+        example: true
+        type: boolean
+      name:
+        example: Uber rides for Luiza
+        maxLength: 100
+        type: string
+      priority:
+        description: 'Priority orders the rules: a lower number wins when two rules
+          give the same tag; ties go to the older rule.'
+        example: 0
+        minimum: 0
+        type: integer
+    type: object
   User:
     properties:
       email:
@@ -702,7 +1320,7 @@ info:
   contact: {}
   description: |-
     Personal finance API: bank accounts and cards, expenses with installments, recurring incomes and expenses, monthly projections, tags and credit-card invoice imports.
-    Amounts are decimal strings with a dot ("1234.56") and months are "YYYY-MM". Errors always have the shape {"error": {"code", "message"}}.
+    Amounts are decimal strings with a dot ("1234.56") and months are "YYYY-MM". Every JSON response is an envelope {"status": "success"|"error", "message", "data", "timestamp"}; errors carry {"code"} as data. Listings are paginated with ?page=&pageSize= (default 1 and 20, at most 100) and their data is {"items", "page", "pageSize", "totalItems", "totalPages"}. 204 responses and the event streams are not wrapped.
   title: Expenses Tracker API
   version: "1.0"
 paths:
@@ -725,7 +1343,12 @@ paths:
         "200":
           description: OK
           schema:
-            $ref: '#/definitions/LoginResponse'
+            allOf:
+            - $ref: '#/definitions/Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/LoginResponse'
+              type: object
         "400":
           description: Malformed JSON
           schema:
@@ -755,7 +1378,12 @@ paths:
         "201":
           description: Created
           schema:
-            $ref: '#/definitions/RegisterResponse'
+            allOf:
+            - $ref: '#/definitions/Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/RegisterResponse'
+              type: object
         "400":
           description: Malformed JSON
           schema:
@@ -773,15 +1401,37 @@ paths:
       - auth
   /bank-accounts:
     get:
+      parameters:
+      - description: Page number (default 1)
+        in: query
+        minimum: 1
+        name: page
+        type: integer
+      - description: Items per page (default 20, at most 100)
+        in: query
+        maximum: 100
+        minimum: 1
+        name: pageSize
+        type: integer
       produces:
       - application/json
       responses:
         "200":
           description: OK
           schema:
-            items:
-              $ref: '#/definitions/BankAccount'
-            type: array
+            allOf:
+            - $ref: '#/definitions/Response'
+            - properties:
+                data:
+                  allOf:
+                  - $ref: '#/definitions/Page'
+                  - properties:
+                      items:
+                        items:
+                          $ref: '#/definitions/BankAccount'
+                        type: array
+                    type: object
+              type: object
         "401":
           description: Unauthorized
           schema:
@@ -809,7 +1459,12 @@ paths:
         "201":
           description: Created
           schema:
-            $ref: '#/definitions/BankAccount'
+            allOf:
+            - $ref: '#/definitions/Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/BankAccount'
+              type: object
         "400":
           description: Malformed JSON
           schema:
@@ -870,7 +1525,12 @@ paths:
         "200":
           description: OK
           schema:
-            $ref: '#/definitions/BankAccount'
+            allOf:
+            - $ref: '#/definitions/Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/BankAccount'
+              type: object
         "401":
           description: Unauthorized
           schema:
@@ -907,7 +1567,12 @@ paths:
         "200":
           description: OK
           schema:
-            $ref: '#/definitions/BankAccount'
+            allOf:
+            - $ref: '#/definitions/Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/BankAccount'
+              type: object
         "400":
           description: Malformed JSON
           schema:
@@ -937,15 +1602,36 @@ paths:
         name: id
         required: true
         type: string
+      - description: Page number (default 1)
+        in: query
+        minimum: 1
+        name: page
+        type: integer
+      - description: Items per page (default 20, at most 100)
+        in: query
+        maximum: 100
+        minimum: 1
+        name: pageSize
+        type: integer
       produces:
       - application/json
       responses:
         "200":
           description: OK
           schema:
-            items:
-              $ref: '#/definitions/Card'
-            type: array
+            allOf:
+            - $ref: '#/definitions/Response'
+            - properties:
+                data:
+                  allOf:
+                  - $ref: '#/definitions/Page'
+                  - properties:
+                      items:
+                        items:
+                          $ref: '#/definitions/Card'
+                        type: array
+                    type: object
+              type: object
         "401":
           description: Unauthorized
           schema:
@@ -980,7 +1666,12 @@ paths:
         "201":
           description: Created
           schema:
-            $ref: '#/definitions/Card'
+            allOf:
+            - $ref: '#/definitions/Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/Card'
+              type: object
         "400":
           description: Malformed JSON
           schema:
@@ -1039,7 +1730,12 @@ paths:
               description: URL of the import
               type: string
           schema:
-            $ref: '#/definitions/InvoiceUpload'
+            allOf:
+            - $ref: '#/definitions/Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/InvoiceUpload'
+              type: object
         "401":
           description: Unauthorized
           schema:
@@ -1063,15 +1759,37 @@ paths:
       - imports
   /banks:
     get:
+      parameters:
+      - description: Page number (default 1)
+        in: query
+        minimum: 1
+        name: page
+        type: integer
+      - description: Items per page (default 20, at most 100)
+        in: query
+        maximum: 100
+        minimum: 1
+        name: pageSize
+        type: integer
       produces:
       - application/json
       responses:
         "200":
           description: OK
           schema:
-            items:
-              $ref: '#/definitions/Bank'
-            type: array
+            allOf:
+            - $ref: '#/definitions/Response'
+            - properties:
+                data:
+                  allOf:
+                  - $ref: '#/definitions/Page'
+                  - properties:
+                      items:
+                        items:
+                          $ref: '#/definitions/Bank'
+                        type: array
+                    type: object
+              type: object
         "401":
           description: Unauthorized
           schema:
@@ -1126,7 +1844,12 @@ paths:
         "200":
           description: OK
           schema:
-            $ref: '#/definitions/Card'
+            allOf:
+            - $ref: '#/definitions/Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/Card'
+              type: object
         "400":
           description: Malformed JSON
           schema:
@@ -1169,15 +1892,48 @@ paths:
         in: query
         name: bankAccountId
         type: string
+      - description: Only items with these tags (comma-separated tag IDs, at most
+          20)
+        in: query
+        name: tags
+        type: string
+      - description: any (default) or all, lowercase; anything else is a 422
+        enum:
+        - any
+        - all
+        in: query
+        name: tagMatch
+        type: string
+      - description: Page number (default 1)
+        in: query
+        minimum: 1
+        name: page
+        type: integer
+      - description: Items per page (default 20, at most 100)
+        in: query
+        maximum: 100
+        minimum: 1
+        name: pageSize
+        type: integer
       produces:
       - application/json
       responses:
         "200":
           description: OK
           schema:
-            items:
-              $ref: '#/definitions/Expense'
-            type: array
+            allOf:
+            - $ref: '#/definitions/Response'
+            - properties:
+                data:
+                  allOf:
+                  - $ref: '#/definitions/Page'
+                  - properties:
+                      items:
+                        items:
+                          $ref: '#/definitions/Expense'
+                        type: array
+                    type: object
+              type: object
         "401":
           description: Unauthorized
           schema:
@@ -1210,7 +1966,12 @@ paths:
         "201":
           description: Created
           schema:
-            $ref: '#/definitions/Expense'
+            allOf:
+            - $ref: '#/definitions/Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/Expense'
+              type: object
         "400":
           description: Malformed JSON
           schema:
@@ -1269,7 +2030,12 @@ paths:
         "200":
           description: OK
           schema:
-            $ref: '#/definitions/Expense'
+            allOf:
+            - $ref: '#/definitions/Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/Expense'
+              type: object
         "401":
           description: Unauthorized
           schema:
@@ -1283,17 +2049,91 @@ paths:
       summary: Get an expense
       tags:
       - expenses
-  /imports:
-    get:
+  /expenses/{id}/tags:
+    put:
+      consumes:
+      - application/json
+      description: Replaces the tags with exactly the given ones; send [] to clear.
+        Tags left out are dismissed, so the rules won't add them back. Person tags
+        may carry a share of the amount.
+      parameters:
+      - description: Expense ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: The tags
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/SetItemTagsRequest'
       produces:
       - application/json
       responses:
         "200":
           description: OK
           schema:
-            items:
-              $ref: '#/definitions/InvoiceImport'
-            type: array
+            allOf:
+            - $ref: '#/definitions/Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/Expense'
+              type: object
+        "400":
+          description: Malformed JSON
+          schema:
+            $ref: '#/definitions/Error'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/Error'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/Error'
+        "422":
+          description: Unknown tag, duplicate, or a share that does not fit
+          schema:
+            $ref: '#/definitions/Error'
+      security:
+      - BearerAuth: []
+      summary: Set the tags of an expense
+      tags:
+      - expenses
+  /imports:
+    get:
+      parameters:
+      - description: Page number (default 1)
+        in: query
+        minimum: 1
+        name: page
+        type: integer
+      - description: Items per page (default 20, at most 100)
+        in: query
+        maximum: 100
+        minimum: 1
+        name: pageSize
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/Response'
+            - properties:
+                data:
+                  allOf:
+                  - $ref: '#/definitions/Page'
+                  - properties:
+                      items:
+                        items:
+                          $ref: '#/definitions/InvoiceImport'
+                        type: array
+                    type: object
+              type: object
         "401":
           description: Unauthorized
           schema:
@@ -1317,7 +2157,12 @@ paths:
         "200":
           description: OK
           schema:
-            $ref: '#/definitions/InvoiceImport'
+            allOf:
+            - $ref: '#/definitions/Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/InvoiceImport'
+              type: object
         "401":
           description: Unauthorized
           schema:
@@ -1335,10 +2180,13 @@ paths:
     post:
       consumes:
       - application/json
-      description: Adds the MISSING and UNKNOWN_CARD rows at the given positions as
-        invoice expenses (creating the unknown cards), in one transaction. A row k/N
-        becomes the whole purchase with N installments, so the next invoices match
-        it. An import can be confirmed once.
+      description: 'At least one row is required. Adds the MISSING and UNKNOWN_CARD
+        rows at the given positions as invoice expenses (creating the unknown cards),
+        in one transaction. A row k/N becomes the whole purchase with N installments,
+        so the next invoices match it. Each row may carry `tags`: left out, the tag
+        rules tag the new expense; given (even `[]`), the expense gets exactly those
+        tags as manual ones. Bad tags fail the whole confirmation. An import can be
+        confirmed once.'
       parameters:
       - description: Execution ID
         in: path
@@ -1357,7 +2205,12 @@ paths:
         "200":
           description: OK
           schema:
-            $ref: '#/definitions/InvoiceImport'
+            allOf:
+            - $ref: '#/definitions/Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/InvoiceImport'
+              type: object
         "400":
           description: Malformed JSON
           schema:
@@ -1375,7 +2228,8 @@ paths:
           schema:
             $ref: '#/definitions/Error'
         "422":
-          description: A position isn't an addable row
+          description: A position isn't an addable row, the tags are invalid, or no
+            row was chosen
           schema:
             $ref: '#/definitions/Error'
       security:
@@ -1435,15 +2289,48 @@ paths:
         name: to
         required: true
         type: string
+      - description: Only items with these tags (comma-separated tag IDs, at most
+          20)
+        in: query
+        name: tags
+        type: string
+      - description: any (default) or all, lowercase; anything else is a 422
+        enum:
+        - any
+        - all
+        in: query
+        name: tagMatch
+        type: string
+      - description: Page number (default 1)
+        in: query
+        minimum: 1
+        name: page
+        type: integer
+      - description: Items per page (default 20, at most 100)
+        in: query
+        maximum: 100
+        minimum: 1
+        name: pageSize
+        type: integer
       produces:
       - application/json
       responses:
         "200":
           description: OK
           schema:
-            items:
-              $ref: '#/definitions/IncomeOccurrence'
-            type: array
+            allOf:
+            - $ref: '#/definitions/Response'
+            - properties:
+                data:
+                  allOf:
+                  - $ref: '#/definitions/Page'
+                  - properties:
+                      items:
+                        items:
+                          $ref: '#/definitions/IncomeOccurrence'
+                        type: array
+                    type: object
+              type: object
         "401":
           description: Unauthorized
           schema:
@@ -1476,7 +2363,12 @@ paths:
         "201":
           description: Created
           schema:
-            $ref: '#/definitions/Income'
+            allOf:
+            - $ref: '#/definitions/Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/Income'
+              type: object
         "400":
           description: Malformed JSON
           schema:
@@ -1531,7 +2423,12 @@ paths:
         "200":
           description: OK
           schema:
-            $ref: '#/definitions/Income'
+            allOf:
+            - $ref: '#/definitions/Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/Income'
+              type: object
         "401":
           description: Unauthorized
           schema:
@@ -1576,7 +2473,12 @@ paths:
         "200":
           description: OK
           schema:
-            $ref: '#/definitions/Income'
+            allOf:
+            - $ref: '#/definitions/Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/Income'
+              type: object
         "400":
           description: Malformed JSON
           schema:
@@ -1681,15 +2583,36 @@ paths:
         name: id
         required: true
         type: string
+      - description: Page number (default 1)
+        in: query
+        minimum: 1
+        name: page
+        type: integer
+      - description: Items per page (default 20, at most 100)
+        in: query
+        maximum: 100
+        minimum: 1
+        name: pageSize
+        type: integer
       produces:
       - application/json
       responses:
         "200":
           description: OK
           schema:
-            items:
-              $ref: '#/definitions/Income'
-            type: array
+            allOf:
+            - $ref: '#/definitions/Response'
+            - properties:
+                data:
+                  allOf:
+                  - $ref: '#/definitions/Page'
+                  - properties:
+                      items:
+                        items:
+                          $ref: '#/definitions/Income'
+                        type: array
+                    type: object
+              type: object
         "401":
           description: Unauthorized
           schema:
@@ -1725,7 +2648,12 @@ paths:
         "200":
           description: OK
           schema:
-            $ref: '#/definitions/Income'
+            allOf:
+            - $ref: '#/definitions/Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/Income'
+              type: object
         "400":
           description: Malformed JSON
           schema:
@@ -1747,11 +2675,65 @@ paths:
       summary: Stop a series
       tags:
       - incomes
+  /incomes/{id}/tags:
+    put:
+      consumes:
+      - application/json
+      description: Replaces the tags with exactly the given ones; send [] to clear.
+        Tags left out are dismissed, so the rules won't add them back. Shares are
+        not allowed on incomes.
+      parameters:
+      - description: Income ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: The tags
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/SetItemTagsRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/Income'
+              type: object
+        "400":
+          description: Malformed JSON
+          schema:
+            $ref: '#/definitions/Error'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/Error'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/Error'
+        "422":
+          description: Unknown tag, duplicate, or a share that does not fit
+          schema:
+            $ref: '#/definitions/Error'
+      security:
+      - BearerAuth: []
+      summary: Set the tags of an income series
+      tags:
+      - incomes
   /me:
     delete:
-      description: 'LGPD right to erasure: anonymizes the name, email and password
-        and soft-deletes the account. Financial records are kept for the legal retention
-        period. The email can be registered again.'
+      description: 'LGPD right to erasure: erases the account. The name, email and
+        password are anonymized, every record (bank accounts, cards, expenses, incomes,
+        recurring expenses, tags, rules, imports) is soft-deleted with its text scrubbed,
+        and the token stops working on every route. Nothing can be recovered. The
+        email can be registered again.'
       responses:
         "204":
           description: No Content
@@ -1771,7 +2753,12 @@ paths:
         "200":
           description: OK
           schema:
-            $ref: '#/definitions/User'
+            allOf:
+            - $ref: '#/definitions/Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/User'
+              type: object
         "401":
           description: Missing or invalid token, or the account was deleted
           schema:
@@ -1798,7 +2785,12 @@ paths:
         "200":
           description: OK
           schema:
-            $ref: '#/definitions/User'
+            allOf:
+            - $ref: '#/definitions/Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/User'
+              type: object
         "400":
           description: Malformed JSON
           schema:
@@ -1816,6 +2808,224 @@ paths:
       summary: Update my account
       tags:
       - me
+  /projection:
+    get:
+      description: Income, expenses (net of refunds) and the balance carried over,
+        month by month, with a breakdown. Without parameters it returns the current
+        month. `from` is raised to the month of the first record and `to` is lowered
+        to the current month + 11; long ranges come in pages of `limit` months, and
+        `page.next` is the `from` of the next one. Past months are flagged PAST, the
+        current one CURRENT, later ones FUTURE.
+      parameters:
+      - description: First month (YYYY-MM), the current one by default
+        in: query
+        name: from
+        type: string
+      - description: Last month (YYYY-MM), the current one by default
+        in: query
+        name: to
+        type: string
+      - description: Months per page (default 12, at most 24)
+        in: query
+        maximum: 24
+        minimum: 1
+        name: limit
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/Projection'
+              type: object
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/Error'
+        "422":
+          description: Invalid month or limit, to before from, or from after the last
+            month
+          schema:
+            $ref: '#/definitions/Error'
+      security:
+      - BearerAuth: []
+      summary: Get the monthly projection
+      tags:
+      - projection
+  /projection/{month}:
+    get:
+      description: The month's summary plus every income, expense, installment and
+        recurring occurrence that counts in it, ordered by date. Item amounts are
+        signed as they affect the balance (incomes and refunds positive).
+      parameters:
+      - description: Month (YYYY-MM)
+        in: path
+        name: month
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/ProjectionMonth'
+              type: object
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/Error'
+        "422":
+          description: Invalid month, or after the last month that can be projected
+          schema:
+            $ref: '#/definitions/Error'
+      security:
+      - BearerAuth: []
+      summary: Get a projected month with its items
+      tags:
+      - projection
+  /receivables:
+    get:
+      description: 'One entry per person tag, by name, with zeros when nothing is
+        owed. `due` is the person''s part of what was already charged: installments
+        and occurrences on a bill count once the bill''s month has come, other expenses
+        once their date has come. `upcoming` is their part of what is still to be
+        charged: every remaining installment, but recurring expenses only up to the
+        current month + 11. `repaid` sums the incomes tagged with them that are already
+        received (future ones are listed as EXPECTED in the lines). `balance` = due
+        - repaid, negative when they paid ahead. The projection is not affected: an
+        expense paid for someone still leaves the account and the repayment is an
+        income.'
+      parameters:
+      - description: Page number (default 1)
+        in: query
+        minimum: 1
+        name: page
+        type: integer
+      - description: Items per page (default 20, at most 100)
+        in: query
+        maximum: 100
+        minimum: 1
+        name: pageSize
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/Response'
+            - properties:
+                data:
+                  allOf:
+                  - $ref: '#/definitions/Page'
+                  - properties:
+                      items:
+                        items:
+                          $ref: '#/definitions/Receivable'
+                        type: array
+                    type: object
+              type: object
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/Error'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/Error'
+      security:
+      - BearerAuth: []
+      summary: List what people owe me
+      tags:
+      - receivables
+  /receivables/{tagId}:
+    get:
+      description: Newest first (month, then date). Owed lines are DUE or UPCOMING
+        and carry the person's part (`amount`, negative for refunds) next to the full
+        installment or occurrence (`itemAmount`) and the share used; repayments are
+        RECEIVED, or EXPECTED when dated in the future. `from`/`to` filter by the
+        line's month (the bill month for items on a bill).
+      parameters:
+      - description: Person tag ID
+        in: path
+        name: tagId
+        required: true
+        type: string
+      - description: First month (YYYY-MM)
+        in: query
+        name: from
+        type: string
+      - description: Last month (YYYY-MM)
+        in: query
+        name: to
+        type: string
+      - description: Only lines with this status
+        enum:
+        - DUE
+        - UPCOMING
+        - RECEIVED
+        - EXPECTED
+        in: query
+        name: status
+        type: string
+      - description: Page number (default 1)
+        in: query
+        minimum: 1
+        name: page
+        type: integer
+      - description: Items per page (default 20, at most 100)
+        in: query
+        maximum: 100
+        minimum: 1
+        name: pageSize
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/Response'
+            - properties:
+                data:
+                  allOf:
+                  - $ref: '#/definitions/Page'
+                  - properties:
+                      items:
+                        items:
+                          $ref: '#/definitions/ReceivableLine'
+                        type: array
+                    type: object
+              type: object
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/Error'
+        "404":
+          description: Unknown tag, another user's, or not a person tag
+          schema:
+            $ref: '#/definitions/Error'
+        "422":
+          description: Invalid month, to before from, invalid status or page
+          schema:
+            $ref: '#/definitions/Error'
+      security:
+      - BearerAuth: []
+      summary: List the lines of what a person owes me
+      tags:
+      - receivables
   /recurring-expenses:
     get:
       description: The occurrences of every recurring expense active in the range.
@@ -1834,15 +3044,48 @@ paths:
         name: to
         required: true
         type: string
+      - description: Only items with these tags (comma-separated tag IDs, at most
+          20)
+        in: query
+        name: tags
+        type: string
+      - description: any (default) or all, lowercase; anything else is a 422
+        enum:
+        - any
+        - all
+        in: query
+        name: tagMatch
+        type: string
+      - description: Page number (default 1)
+        in: query
+        minimum: 1
+        name: page
+        type: integer
+      - description: Items per page (default 20, at most 100)
+        in: query
+        maximum: 100
+        minimum: 1
+        name: pageSize
+        type: integer
       produces:
       - application/json
       responses:
         "200":
           description: OK
           schema:
-            items:
-              $ref: '#/definitions/RecurringExpenseOccurrence'
-            type: array
+            allOf:
+            - $ref: '#/definitions/Response'
+            - properties:
+                data:
+                  allOf:
+                  - $ref: '#/definitions/Page'
+                  - properties:
+                      items:
+                        items:
+                          $ref: '#/definitions/RecurringExpenseOccurrence'
+                        type: array
+                    type: object
+              type: object
         "401":
           description: Unauthorized
           schema:
@@ -1874,7 +3117,12 @@ paths:
         "201":
           description: Created
           schema:
-            $ref: '#/definitions/RecurringExpense'
+            allOf:
+            - $ref: '#/definitions/Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/RecurringExpense'
+              type: object
         "400":
           description: Malformed JSON
           schema:
@@ -1933,7 +3181,12 @@ paths:
         "200":
           description: OK
           schema:
-            $ref: '#/definitions/RecurringExpense'
+            allOf:
+            - $ref: '#/definitions/Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/RecurringExpense'
+              type: object
         "401":
           description: Unauthorized
           schema:
@@ -1977,7 +3230,12 @@ paths:
         "200":
           description: OK
           schema:
-            $ref: '#/definitions/RecurringExpense'
+            allOf:
+            - $ref: '#/definitions/Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/RecurringExpense'
+              type: object
         "400":
           description: Malformed JSON
           schema:
@@ -2082,15 +3340,36 @@ paths:
         name: id
         required: true
         type: string
+      - description: Page number (default 1)
+        in: query
+        minimum: 1
+        name: page
+        type: integer
+      - description: Items per page (default 20, at most 100)
+        in: query
+        maximum: 100
+        minimum: 1
+        name: pageSize
+        type: integer
       produces:
       - application/json
       responses:
         "200":
           description: OK
           schema:
-            items:
-              $ref: '#/definitions/RecurringExpense'
-            type: array
+            allOf:
+            - $ref: '#/definitions/Response'
+            - properties:
+                data:
+                  allOf:
+                  - $ref: '#/definitions/Page'
+                  - properties:
+                      items:
+                        items:
+                          $ref: '#/definitions/RecurringExpense'
+                        type: array
+                    type: object
+              type: object
         "401":
           description: Unauthorized
           schema:
@@ -2126,7 +3405,12 @@ paths:
         "200":
           description: OK
           schema:
-            $ref: '#/definitions/RecurringExpense'
+            allOf:
+            - $ref: '#/definitions/Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/RecurringExpense'
+              type: object
         "400":
           description: Malformed JSON
           schema:
@@ -2148,6 +3432,560 @@ paths:
       summary: Stop a series
       tags:
       - recurring-expenses
+  /recurring-expenses/{id}/tags:
+    put:
+      consumes:
+      - application/json
+      description: Replaces the tags with exactly the given ones; send [] to clear.
+        Tags left out are dismissed, so the rules won't add them back. Shares are
+        measured against the latest amount of the series.
+      parameters:
+      - description: Recurring expense ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: The tags
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/SetItemTagsRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/RecurringExpense'
+              type: object
+        "400":
+          description: Malformed JSON
+          schema:
+            $ref: '#/definitions/Error'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/Error'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/Error'
+        "422":
+          description: Unknown tag, duplicate, or a share that does not fit
+          schema:
+            $ref: '#/definitions/Error'
+      security:
+      - BearerAuth: []
+      summary: Set the tags of a recurring expense's series
+      tags:
+      - recurring-expenses
+  /reports/tags:
+    get:
+      description: Every tag of the user, by name, with what was spent (`expenses`,
+        refunds subtract) and received (`incomes`) in the months from `from` to `to`
+        (the current month by default). Amounts are the full amounts of the items
+        carrying the tag, not a person's share, and an item with several tags counts
+        in each, so the totals don't add up to the projection. `to` can be at most
+        the current month + 11.
+      parameters:
+      - description: First month (YYYY-MM), the current one by default
+        in: query
+        name: from
+        type: string
+      - description: Last month (YYYY-MM), the current one by default
+        in: query
+        name: to
+        type: string
+      - description: Page number (default 1)
+        in: query
+        minimum: 1
+        name: page
+        type: integer
+      - description: Items per page (default 20, at most 100)
+        in: query
+        maximum: 100
+        minimum: 1
+        name: pageSize
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/Response'
+            - properties:
+                data:
+                  allOf:
+                  - $ref: '#/definitions/Page'
+                  - properties:
+                      items:
+                        items:
+                          $ref: '#/definitions/TagTotal'
+                        type: array
+                    type: object
+              type: object
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/Error'
+        "422":
+          description: Invalid month or page, to before from, or to after the current
+            month + 11
+          schema:
+            $ref: '#/definitions/Error'
+      security:
+      - BearerAuth: []
+      summary: Totals per tag
+      tags:
+      - reports
+  /tag-rules:
+    get:
+      parameters:
+      - description: Page number (default 1)
+        in: query
+        minimum: 1
+        name: page
+        type: integer
+      - description: Items per page (default 20, at most 100)
+        in: query
+        maximum: 100
+        minimum: 1
+        name: pageSize
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/Response'
+            - properties:
+                data:
+                  allOf:
+                  - $ref: '#/definitions/Page'
+                  - properties:
+                      items:
+                        items:
+                          $ref: '#/definitions/TagRule'
+                        type: array
+                    type: object
+              type: object
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/Error'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/Error'
+      security:
+      - BearerAuth: []
+      summary: List tag rules
+      tags:
+      - tag-rules
+    post:
+      consumes:
+      - application/json
+      description: When two rules give the same tag, the one with the lower `priority`
+        number wins; ties go to the older rule.
+      parameters:
+      - description: New rule
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/CreateTagRuleRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            allOf:
+            - $ref: '#/definitions/Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/TagRule'
+              type: object
+        "400":
+          description: Malformed JSON
+          schema:
+            $ref: '#/definitions/Error'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/Error'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/Error'
+      security:
+      - BearerAuth: []
+      summary: Create a tag rule
+      tags:
+      - tag-rules
+  /tag-rules/{id}:
+    delete:
+      description: The tags the rule gave stay on their items as manual tags.
+      parameters:
+      - description: Rule ID
+        in: path
+        name: id
+        required: true
+        type: string
+      responses:
+        "204":
+          description: No Content
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/Error'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/Error'
+      security:
+      - BearerAuth: []
+      summary: Delete a tag rule
+      tags:
+      - tag-rules
+    get:
+      parameters:
+      - description: Rule ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/TagRule'
+              type: object
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/Error'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/Error'
+      security:
+      - BearerAuth: []
+      summary: Get a tag rule
+      tags:
+      - tag-rules
+    patch:
+      consumes:
+      - application/json
+      parameters:
+      - description: Rule ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Fields to change
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/UpdateTagRuleRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/TagRule'
+              type: object
+        "400":
+          description: Malformed JSON
+          schema:
+            $ref: '#/definitions/Error'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/Error'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/Error'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/Error'
+      security:
+      - BearerAuth: []
+      summary: Update a tag rule
+      tags:
+      - tag-rules
+  /tag-rules/apply:
+    post:
+      consumes:
+      - application/json
+      description: Runs the rules over the expenses dated in the range and the series
+        active in it (the whole history when no bound is given), in one transaction.
+        Manual tags and dismissed tags are left alone.
+      parameters:
+      - description: Optional date range
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/ApplyTagRulesRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/ApplyTagRulesResponse'
+              type: object
+        "400":
+          description: Malformed JSON
+          schema:
+            $ref: '#/definitions/Error'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/Error'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/Error'
+      security:
+      - BearerAuth: []
+      summary: Apply the tag rules
+      tags:
+      - tag-rules
+  /tags:
+    get:
+      parameters:
+      - description: Only person tags (true) or only normal ones (false)
+        enum:
+        - "true"
+        - "false"
+        in: query
+        name: person
+        type: string
+      - description: Page number (default 1)
+        in: query
+        minimum: 1
+        name: page
+        type: integer
+      - description: Items per page (default 20, at most 100)
+        in: query
+        maximum: 100
+        minimum: 1
+        name: pageSize
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/Response'
+            - properties:
+                data:
+                  allOf:
+                  - $ref: '#/definitions/Page'
+                  - properties:
+                      items:
+                        items:
+                          $ref: '#/definitions/Tag'
+                        type: array
+                    type: object
+              type: object
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/Error'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/Error'
+      security:
+      - BearerAuth: []
+      summary: List tags
+      tags:
+      - tags
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: New tag
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/CreateTagRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            allOf:
+            - $ref: '#/definitions/Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/Tag'
+              type: object
+        "400":
+          description: Malformed JSON
+          schema:
+            $ref: '#/definitions/Error'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/Error'
+        "409":
+          description: The name is already taken
+          schema:
+            $ref: '#/definitions/Error'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/Error'
+      security:
+      - BearerAuth: []
+      summary: Create a tag
+      tags:
+      - tags
+  /tags/{id}:
+    delete:
+      parameters:
+      - description: Tag ID
+        in: path
+        name: id
+        required: true
+        type: string
+      responses:
+        "204":
+          description: No Content
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/Error'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/Error'
+      security:
+      - BearerAuth: []
+      summary: Delete a tag
+      tags:
+      - tags
+    get:
+      parameters:
+      - description: Tag ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/Tag'
+              type: object
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/Error'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/Error'
+      security:
+      - BearerAuth: []
+      summary: Get a tag
+      tags:
+      - tags
+    patch:
+      consumes:
+      - application/json
+      description: Omitted fields are kept. A person tag can't become a normal one
+        while shares use it.
+      parameters:
+      - description: Tag ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Fields to change
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/UpdateTagRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/Tag'
+              type: object
+        "400":
+          description: Malformed JSON
+          schema:
+            $ref: '#/definitions/Error'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/Error'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/Error'
+        "409":
+          description: The name is taken, or shares still use the tag
+          schema:
+            $ref: '#/definitions/Error'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/Error'
+      security:
+      - BearerAuth: []
+      summary: Update a tag
+      tags:
+      - tags
 securityDefinitions:
   BearerAuth:
     description: Access token from /auth/login, sent as "Bearer <token>".

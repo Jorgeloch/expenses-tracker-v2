@@ -7,6 +7,7 @@ import (
 
 	"github.com/jorgeloch/expreses_tracker/core/internal/domain/domainerr"
 	"github.com/jorgeloch/expreses_tracker/core/internal/domain/entity"
+	"github.com/jorgeloch/expreses_tracker/core/internal/domain/repository"
 	"github.com/jorgeloch/expreses_tracker/core/internal/domain/valueobject"
 )
 
@@ -35,13 +36,13 @@ func (r *InMemoryInvoiceImports) FindByID(_ context.Context, userID, id valueobj
 }
 
 // ListByUser implements repository.IInvoiceImportRepository.
-func (r *InMemoryInvoiceImports) ListByUser(_ context.Context, userID valueobject.ID) ([]entity.InvoiceImport, error) {
+func (r *InMemoryInvoiceImports) ListByUser(_ context.Context, userID valueobject.ID, page repository.Page) (repository.Paged[entity.InvoiceImport], error) {
 	out := r.live(func(i entity.InvoiceImport) bool { return i.UserID == userID })
 	slices.Reverse(out)
 	for i := range out {
 		out[i].Rows = nil
 	}
-	return out, nil
+	return pageOf(out, page), nil
 }
 
 // Update implements repository.IInvoiceImportRepository, refusing changes the stored status

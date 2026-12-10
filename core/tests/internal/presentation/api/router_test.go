@@ -10,14 +10,32 @@ import (
 	ts "github.com/jorgeloch/expreses_tracker/core/tests/internal/testsupport"
 )
 
+// The health check is for load balancers, outside the API: it isn't wrapped in the envelope.
 func TestHealth(t *testing.T) {
 	ok := ts.NewServer(t, ts.ServerOptions{Health: func(context.Context) error { return nil }})
-	if status, body := ts.Call(t, ok, http.MethodGet, "/healthz", "", ""); status != http.StatusOK || body["status"] != "ok" {
-		t.Errorf("healthy = %d %v", status, body)
+	if status, body := ts.Send(t, ok, http.MethodGet, "/healthz", "", ""); status != http.StatusOK || string(body) != `{"status":"ok"}` {
+		t.Errorf("healthy = %d %s", status, body)
 	}
 	down := ts.NewServer(t, ts.ServerOptions{Health: func(context.Context) error { return errors.New("db down") }})
-	if status, _ := ts.Call(t, down, http.MethodGet, "/healthz", "", ""); status != http.StatusServiceUnavailable {
+	if status, _ := ts.Send(t, down, http.MethodGet, "/healthz", "", ""); status != http.StatusServiceUnavailable {
 		t.Errorf("unhealthy = %d", status)
+	}
+}
+
+func TestUnknownRoutesUseTheErrorEnvelope(t *testing.T) {
+	srv := ts.NewServer(t, ts.ServerOptions{})
+	for path, want := range map[string]struct {
+		method string
+		status int
+		code   string
+	}{
+		"/api/v1/nothing-here": {http.MethodGet, http.StatusNotFound, "not_found"},
+		"/api/v1/auth/login":   {http.MethodGet, http.StatusMethodNotAllowed, "method_not_allowed"},
+	} {
+		status, body := ts.Call(t, srv, want.method, path, "", "")
+		if status != want.status || ts.ErrorCode(body) != want.code {
+			t.Errorf("%s %s = %d %v, want %d %s", want.method, path, status, body, want.status, want.code)
+		}
 	}
 }
 

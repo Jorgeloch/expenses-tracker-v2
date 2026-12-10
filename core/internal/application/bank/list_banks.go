@@ -3,7 +3,10 @@ package bank
 import (
 	"context"
 
+	"github.com/jorgeloch/expreses_tracker/core/internal/application"
 	"github.com/jorgeloch/expreses_tracker/core/internal/application/bank/dto"
+	appdto "github.com/jorgeloch/expreses_tracker/core/internal/application/dto"
+	"github.com/jorgeloch/expreses_tracker/core/internal/domain/entity"
 	"github.com/jorgeloch/expreses_tracker/core/internal/domain/repository"
 )
 
@@ -12,15 +15,17 @@ type ListBanks struct {
 	Banks repository.IBankRepository
 }
 
-// Execute lists every bank, ordered by name.
-func (uc ListBanks) Execute(ctx context.Context) ([]dto.BankDTO, error) {
-	banks, err := uc.Banks.List(ctx)
+// Execute lists a page of the banks, ordered by name.
+func (uc ListBanks) Execute(ctx context.Context, in dto.ListBanksRequestDTO) (appdto.PageDTO[dto.BankDTO], error) {
+	page, err := application.ParsePage(in.PageRequestDTO)
 	if err != nil {
-		return nil, err
+		return appdto.PageDTO[dto.BankDTO]{}, err
 	}
-	out := make([]dto.BankDTO, len(banks))
-	for i, b := range banks {
-		out[i] = dto.BankDTO{Code: b.Code, Name: b.Name}
+	banks, err := uc.Banks.List(ctx, page.Repository())
+	if err != nil {
+		return appdto.PageDTO[dto.BankDTO]{}, err
 	}
-	return out, nil
+	return application.MapPage(banks, page, func(b entity.Bank) dto.BankDTO {
+		return dto.BankDTO{Code: b.Code, Name: b.Name}
+	}), nil
 }

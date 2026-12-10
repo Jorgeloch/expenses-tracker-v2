@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"github.com/jorgeloch/expreses_tracker/core/internal/domain/entity"
+	"github.com/jorgeloch/expreses_tracker/core/internal/domain/repository"
 	"github.com/jorgeloch/expreses_tracker/core/internal/domain/valueobject"
 )
 
@@ -29,8 +30,8 @@ func (r *InMemoryBankAccounts) FindByID(_ context.Context, userID, id valueobjec
 }
 
 // ListByUser implements repository.IBankAccountRepository.
-func (r *InMemoryBankAccounts) ListByUser(_ context.Context, userID valueobject.ID) ([]entity.BankAccount, error) {
-	return r.live(func(a entity.BankAccount) bool { return a.UserID == userID }), nil
+func (r *InMemoryBankAccounts) ListByUser(_ context.Context, userID valueobject.ID, page repository.Page) (repository.Paged[entity.BankAccount], error) {
+	return pageOf(r.live(func(a entity.BankAccount) bool { return a.UserID == userID }), page), nil
 }
 
 // Update implements repository.IBankAccountRepository.

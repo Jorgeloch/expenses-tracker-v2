@@ -26,7 +26,7 @@ func newFixture() fixture {
 		list:   bankaccount.ListBankAccounts{Accounts: r.BankAccounts},
 		get:    bankaccount.GetBankAccount{Accounts: r.BankAccounts},
 		update: bankaccount.UpdateBankAccount{Accounts: r.BankAccounts, Tx: r.Tx},
-		delete: bankaccount.DeleteBankAccount{Accounts: r.BankAccounts, Cards: r.Cards, Expenses: r.Expenses, RecurringExpenses: r.RecurringExpenses, Tx: r.Tx},
+		delete: bankaccount.DeleteBankAccount{Accounts: r.BankAccounts, Cards: r.Cards, Expenses: r.Expenses, RecurringExpenses: r.RecurringExpenses, TagRules: r.TagRules, Assignments: r.TagAssignments, Tx: r.Tx},
 	}
 }
 

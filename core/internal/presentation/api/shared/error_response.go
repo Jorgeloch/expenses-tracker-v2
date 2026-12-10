@@ -1,15 +1,27 @@
 package shared
 
-// ErrorResponse is the JSON shape of every error response:
+import "time"
+
+// ErrorResponse is the JSON shape of every error response, the Response envelope with the
+// error code as data:
 //
-//	{"error": {"code": "validation_error", "message": "name must be provided"}}
+//	{"status": "error", "message": "validation error: name must be provided",
+//	 "data": {"code": "validation_error"}, "timestamp": "2026-12-08T14:03:00Z"}
 type ErrorResponse struct {
-	Error ErrorDetail `json:"error"`
+	Status    string    `json:"status" enums:"error" example:"error"`
+	Message   string    `json:"message" example:"validation error: name must be provided"`
+	Data      ErrorData `json:"data"`
+	Timestamp time.Time `json:"timestamp" example:"2026-12-08T14:03:00Z"`
 } //@name Error
 
-// ErrorDetail is the content of an ErrorResponse.
-type ErrorDetail struct {
-	// One of: bad_request, validation_error, unauthorized, not_found, conflict, internal_error.
-	Code    string `json:"code" example:"validation_error"`
-	Message string `json:"message" example:"validation error: name must be provided"`
-} //@name ErrorDetail
+// ErrorData is the data of an ErrorResponse.
+type ErrorData struct {
+	// One of: bad_request, validation_error, unauthorized, not_found, method_not_allowed,
+	// conflict, unavailable, internal_error.
+	Code string `json:"code" example:"validation_error"`
+} //@name ErrorData
+
+// NewErrorResponse builds the envelope of an error.
+func NewErrorResponse(code, message string) ErrorResponse {
+	return ErrorResponse{Status: StatusError, Message: message, Data: ErrorData{Code: code}, Timestamp: now()}
+}

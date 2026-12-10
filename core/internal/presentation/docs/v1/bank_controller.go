@@ -10,7 +10,9 @@ type BankController interface {
 	//	@Tags		banks
 	//	@Produce	json
 	//	@Security	BearerAuth
-	//	@Success	200	{array}		dto.BankDTO
+	//	@Param	page	query	int	false	"Page number (default 1)"	minimum(1)
+	//	@Param	pageSize	query	int	false	"Items per page (default 20, at most 100)"	minimum(1)	maximum(100)
+	//	@Success	200	{object}	shared.Response{data=shared.Page{items=[]dto.BankDTO}}
 	//	@Failure	401	{object}	shared.ErrorResponse
 	//	@Router		/banks [get]
 	List(c *gin.Context)

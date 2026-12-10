@@ -2,9 +2,12 @@ package recurringexpense
 
 import (
 	"context"
+	"time"
 
 	"github.com/jorgeloch/expreses_tracker/core/internal/application"
+	appdto "github.com/jorgeloch/expreses_tracker/core/internal/application/dto"
 	"github.com/jorgeloch/expreses_tracker/core/internal/application/recurringexpense/dto"
+	"github.com/jorgeloch/expreses_tracker/core/internal/application/tagging"
 	"github.com/jorgeloch/expreses_tracker/core/internal/domain/domainerr"
 	"github.com/jorgeloch/expreses_tracker/core/internal/domain/entity"
 	"github.com/jorgeloch/expreses_tracker/core/internal/domain/repository"
@@ -19,6 +22,7 @@ type UpdateRecurringExpense struct {
 	Cards             repository.ICardRepository
 	RecurringExpenses repository.IRecurringExpenseRepository
 	Overrides         repository.IOccurrenceOverrideRepository
+	Tagger            tagging.Tagger
 	Tx                application.TxManager
 	Clock             application.Clock
 }
@@ -30,7 +34,10 @@ func (uc UpdateRecurringExpense) Execute(ctx context.Context, in dto.UpdateRecur
 		return dto.RecurringExpenseDTO{}, err
 	}
 
-	var result entity.RecurringExpense
+	var (
+		result entity.RecurringExpense
+		tags   []appdto.ItemTagDTO
+	)
 	err = uc.Tx.WithinTx(ctx, func(ctx context.Context) error {
 		userID, expense, err := findRecurringExpense(ctx, uc.RecurringExpenses, in.ID)
 		if err != nil {
@@ -40,30 +47,67 @@ func (uc UpdateRecurringExpense) Execute(ctx context.Context, in dto.UpdateRecur
 		if err != nil {
 			return err
 		}
-		if splitAt == nil {
-			result, err = uc.changeInPlace(ctx, expense, changes)
-			return err
+		// The tags belong to the series, so editing never runs the rules; a new amount
+		// must still fit the series' person shares, checked before anything is written.
+		check := func(candidate entity.RecurringExpense, split bool) error {
+			return uc.checkShares(ctx, userID, candidate, split, changes)
 		}
-		ended, next, err := expense.SplitAt(*splitAt, changes)
+		if splitAt == nil {
+			result, err = uc.changeInPlace(ctx, expense, changes, check)
+		} else {
+			result, err = uc.split(ctx, expense, changes, *splitAt, check)
+		}
 		if err != nil {
 			return err
 		}
-		if err := uc.RecurringExpenses.Update(ctx, ended); err != nil {
-			return err
-		}
-		if err := uc.RecurringExpenses.Create(ctx, next); err != nil {
-			return err
-		}
-		result = next
-		return uc.Overrides.Move(ctx, entity.OverrideOfRecurringExpense, expense.ID, next.ID, *splitAt)
+		tags, err = uc.Tagger.LoadOne(ctx, userID, valueobject.TaggedRecurringExpense, result.SeriesID)
+		return err
 	})
 	if err != nil {
 		return dto.RecurringExpenseDTO{}, err
 	}
-	return toRecurringExpenseDTO(result), nil
+	return toRecurringExpenseDTO(result, tags), nil
 }
 
-func (uc UpdateRecurringExpense) changeInPlace(ctx context.Context, e entity.RecurringExpense, changes entity.RecurringExpenseChanges) (entity.RecurringExpense, error) {
+// checkShares re-validates the series' tags against the candidate's amount when the amount
+// changes and the candidate is (or becomes) the latest segment: a share above the new
+// amount is a validation error ("lower the shares first").
+func (uc UpdateRecurringExpense) checkShares(ctx context.Context, userID valueobject.ID, candidate entity.RecurringExpense, split bool, changes entity.RecurringExpenseChanges) error {
+	if changes.Amount == nil {
+		return nil
+	}
+	if !split {
+		latest, err := latestSegment(ctx, uc.RecurringExpenses, userID, candidate.SeriesID)
+		if err != nil {
+			return err
+		}
+		if latest.ID != candidate.ID {
+			return nil
+		}
+	}
+	return uc.Tagger.Validate(ctx, userID, tagging.RecurringExpenseItem(candidate))
+}
+
+func (uc UpdateRecurringExpense) split(ctx context.Context, expense entity.RecurringExpense, changes entity.RecurringExpenseChanges, from time.Time, check func(entity.RecurringExpense, bool) error) (entity.RecurringExpense, error) {
+	ended, next, err := expense.SplitAt(from, changes)
+	if err != nil {
+		return entity.RecurringExpense{}, err
+	}
+	// Stricter than needed (the new segment is the series' latest only if nothing follows
+	// it) but harmless, so it is always checked.
+	if err := check(next, true); err != nil {
+		return entity.RecurringExpense{}, err
+	}
+	if err := uc.RecurringExpenses.Update(ctx, ended); err != nil {
+		return entity.RecurringExpense{}, err
+	}
+	if err := uc.RecurringExpenses.Create(ctx, next); err != nil {
+		return entity.RecurringExpense{}, err
+	}
+	return next, uc.Overrides.Move(ctx, entity.OverrideOfRecurringExpense, expense.ID, next.ID, from)
+}
+
+func (uc UpdateRecurringExpense) changeInPlace(ctx context.Context, e entity.RecurringExpense, changes entity.RecurringExpenseChanges, check func(entity.RecurringExpense, bool) error) (entity.RecurringExpense, error) {
 	if !e.Recurrence.Start.After(uc.Clock.Today()) {
 		return entity.RecurringExpense{}, domainerr.Validation("this series has already started: send from=YYYY-MM-DD to change it from a date on")
 	}
@@ -71,6 +115,9 @@ func (uc UpdateRecurringExpense) changeInPlace(ctx context.Context, e entity.Rec
 		return entity.RecurringExpense{}, domainerr.Validation("this segment can't start before %s", valueobject.FormatDate(e.Recurrence.Start))
 	}
 	if err := e.Change(changes); err != nil {
+		return entity.RecurringExpense{}, err
+	}
+	if err := check(e, false); err != nil {
 		return entity.RecurringExpense{}, err
 	}
 	return e, uc.RecurringExpenses.Update(ctx, e)

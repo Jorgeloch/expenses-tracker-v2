@@ -5,6 +5,7 @@ import (
 
 	"github.com/jorgeloch/expreses_tracker/core/internal/application"
 	"github.com/jorgeloch/expreses_tracker/core/internal/application/income/dto"
+	"github.com/jorgeloch/expreses_tracker/core/internal/application/tagging"
 	"github.com/jorgeloch/expreses_tracker/core/internal/domain/repository"
 	"github.com/jorgeloch/expreses_tracker/core/internal/domain/valueobject"
 )
@@ -12,6 +13,7 @@ import (
 // StopIncome ends a recurring income on a date (inclusive). Past occurrences are kept.
 type StopIncome struct {
 	Incomes repository.IIncomeRepository
+	Tagger  tagging.Tagger
 	Tx      application.TxManager
 }
 
@@ -23,15 +25,19 @@ func (uc StopIncome) Execute(ctx context.Context, in dto.StopIncomeRequestDTO) (
 	}
 	var result dto.IncomeDTO
 	err = uc.Tx.WithinTx(ctx, func(ctx context.Context) error {
-		_, income, err := findIncome(ctx, uc.Incomes, in.ID)
+		userID, income, err := findIncome(ctx, uc.Incomes, in.ID)
 		if err != nil {
 			return err
 		}
 		if err := income.Stop(end); err != nil {
 			return err
 		}
-		result = toIncomeDTO(income)
-		return uc.Incomes.Update(ctx, income)
+		if err := uc.Incomes.Update(ctx, income); err != nil {
+			return err
+		}
+		tags, err := uc.Tagger.LoadOne(ctx, userID, valueobject.TaggedIncome, income.SeriesID)
+		result = toIncomeDTO(income, tags)
+		return err
 	})
 	return result, err
 }

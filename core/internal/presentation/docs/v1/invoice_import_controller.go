@@ -19,7 +19,7 @@ type InvoiceImportController interface {
 	//	@Param			id			path		string	true	"Bank account ID"
 	//	@Param			file		formData	file	true	"Invoice PDF"
 	//	@Param			competence	formData	string	false	"Bill month (YYYY-MM)"
-	//	@Success		202			{object}	dto.UploadInvoiceResponseDTO
+	//	@Success		202			{object}	shared.Response{data=dto.UploadInvoiceResponseDTO}
 	//	@Header			202			{string}	Location	"URL of the import"
 	//	@Failure		401			{object}	shared.ErrorResponse
 	//	@Failure		404			{object}	shared.ErrorResponse	"Unknown bank account"
@@ -34,7 +34,9 @@ type InvoiceImportController interface {
 	//	@Tags		imports
 	//	@Produce	json
 	//	@Security	BearerAuth
-	//	@Success	200	{array}		dto.InvoiceImportDTO
+	//	@Param	page	query	int	false	"Page number (default 1)"	minimum(1)
+	//	@Param	pageSize	query	int	false	"Items per page (default 20, at most 100)"	minimum(1)	maximum(100)
+	//	@Success	200	{object}	shared.Response{data=shared.Page{items=[]dto.InvoiceImportDTO}}
 	//	@Failure	401	{object}	shared.ErrorResponse
 	//	@Router		/imports [get]
 	List(c *gin.Context)
@@ -46,7 +48,7 @@ type InvoiceImportController interface {
 	//	@Produce	json
 	//	@Security	BearerAuth
 	//	@Param		id	path		string	true	"Execution ID"
-	//	@Success	200	{object}	dto.InvoiceImportDTO
+	//	@Success	200	{object}	shared.Response{data=dto.InvoiceImportDTO}
 	//	@Failure	401	{object}	shared.ErrorResponse
 	//	@Failure	404	{object}	shared.ErrorResponse
 	//	@Router		/imports/{id} [get]
@@ -69,19 +71,19 @@ type InvoiceImportController interface {
 	// Confirm adds the chosen rows of a CONCLUDED preview.
 	//
 	//	@Summary		Confirm an invoice import
-	//	@Description	Adds the MISSING and UNKNOWN_CARD rows at the given positions as invoice expenses (creating the unknown cards), in one transaction. A row k/N becomes the whole purchase with N installments, so the next invoices match it. An import can be confirmed once.
+	//	@Description	At least one row is required. Adds the MISSING and UNKNOWN_CARD rows at the given positions as invoice expenses (creating the unknown cards), in one transaction. A row k/N becomes the whole purchase with N installments, so the next invoices match it. Each row may carry `tags`: left out, the tag rules tag the new expense; given (even `[]`), the expense gets exactly those tags as manual ones. Bad tags fail the whole confirmation. An import can be confirmed once.
 	//	@Tags			imports
 	//	@Accept			json
 	//	@Produce		json
 	//	@Security		BearerAuth
 	//	@Param			id		path		string								true	"Execution ID"
 	//	@Param			body	body		dto.ConfirmInvoiceImportRequestDTO	true	"Rows to add"
-	//	@Success		200		{object}	dto.InvoiceImportDTO
+	//	@Success		200		{object}	shared.Response{data=dto.InvoiceImportDTO}
 	//	@Failure		400		{object}	shared.ErrorResponse	"Malformed JSON"
 	//	@Failure		401		{object}	shared.ErrorResponse
 	//	@Failure		404		{object}	shared.ErrorResponse
 	//	@Failure		409		{object}	shared.ErrorResponse	"Not CONCLUDED, or already confirmed"
-	//	@Failure		422		{object}	shared.ErrorResponse	"A position isn't an addable row"
+	//	@Failure		422		{object}	shared.ErrorResponse	"A position isn't an addable row, the tags are invalid, or no row was chosen"
 	//	@Router			/imports/{id}/confirm [post]
 	Confirm(c *gin.Context)
 }

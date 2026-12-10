@@ -20,6 +20,8 @@ type ExpenseFilter struct {
 	// From and To bound the purchase date, both included.
 	From, To      *time.Time
 	BankAccountID *valueobject.ID
+	// Tags keeps the expenses with the selected tags.
+	Tags *TagSelection
 }
 
 // IExpenseRepository persists one-off expenses together with their installments.
@@ -27,8 +29,8 @@ type IExpenseRepository interface {
 	// Create stores the expense and its installments.
 	Create(ctx context.Context, expense entity.Expense, installments []entity.Installment) error
 	FindByID(ctx context.Context, userID, id valueobject.ID) (ExpenseWithInstallments, error)
-	// ListByUser returns the user's expenses, newest purchase first.
-	ListByUser(ctx context.Context, userID valueobject.ID, filter ExpenseFilter) ([]ExpenseWithInstallments, error)
+	// ListByUser returns a page of the user's expenses, newest purchase first.
+	ListByUser(ctx context.Context, userID valueobject.ID, filter ExpenseFilter, page Page) (Paged[ExpenseWithInstallments], error)
 	// SoftDelete deletes the expense and its installments.
 	SoftDelete(ctx context.Context, userID, id valueobject.ID) error
 	// ListByBills returns the account's credit expenses with an installment on a bill from

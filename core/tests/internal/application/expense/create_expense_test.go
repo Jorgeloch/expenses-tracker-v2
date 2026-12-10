@@ -77,7 +77,28 @@ func TestCreateExpenseErrors(t *testing.T) {
 			}
 		})
 	}
-	if list, _ := f.list.Execute(ctx, dto.ListExpensesRequestDTO{}); len(list) != 0 {
+	if list, _ := ts.Items(f.list.Execute(ctx, dto.ListExpensesRequestDTO{})); len(list) != 0 {
 		t.Errorf("failed creates must store nothing, found %d", len(list))
+	}
+}
+
+func TestCreateExpenseRunsTheTagRules(t *testing.T) {
+	f := newFixture()
+	ctx, _ := ts.UserContext(t)
+	uber := f.tag(t, ctx, "Transport", false)
+	rule := f.rule(t, ctx, "uber", uber)
+
+	got, err := f.create.Execute(ctx, dto.CreateExpenseRequestDTO{Description: "DL *UberRides", Amount: "10.00", Method: "CASH", Date: "2026-11-20"})
+	if err != nil || len(got.Tags) != 1 || got.Tags[0].Name != "Transport" || got.Tags[0].Source != "RULE" || *got.Tags[0].RuleID != rule.ID.String() {
+		t.Fatalf("create = %+v, %v; want the rule tag", got, err)
+	}
+	stored, _ := f.get.Execute(ctx, got.ID)
+	if len(stored.Tags) != 1 {
+		t.Errorf("the tag wasn't stored: %+v", stored.Tags)
+	}
+
+	plain, err := f.create.Execute(ctx, dto.CreateExpenseRequestDTO{Description: "Market", Amount: "10.00", Method: "CASH", Date: "2026-11-20"})
+	if err != nil || plain.Tags == nil || len(plain.Tags) != 0 {
+		t.Errorf("no matching rule: tags = %#v, %v; want an empty list", plain.Tags, err)
 	}
 }

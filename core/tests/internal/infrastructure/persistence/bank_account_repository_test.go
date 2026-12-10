@@ -6,7 +6,9 @@ import (
 
 	"github.com/jorgeloch/expreses_tracker/core/internal/domain/domainerr"
 	"github.com/jorgeloch/expreses_tracker/core/internal/domain/entity"
+	"github.com/jorgeloch/expreses_tracker/core/internal/domain/repository"
 	"github.com/jorgeloch/expreses_tracker/core/internal/infrastructure/persistence"
+	ts "github.com/jorgeloch/expreses_tracker/core/tests/internal/testsupport"
 )
 
 func TestBankAccountRepository(t *testing.T) {
@@ -24,7 +26,7 @@ func TestBankAccountRepository(t *testing.T) {
 	if _, err := repo.FindByID(otherCtx, other.ID, a.ID); !errors.Is(err, domainerr.ErrNotFound) {
 		t.Errorf("another user's account = %v, want not found", err)
 	}
-	if list, _ := repo.ListByUser(ctx, me.ID); len(list) != 1 {
+	if list, _ := ts.Rows(repo.ListByUser(ctx, me.ID, repository.All)); len(list) != 1 {
 		t.Errorf("ListByUser = %d accounts, want 1", len(list))
 	}
 
@@ -53,5 +55,19 @@ func TestBankAccountRepositoryRejectsUnknownBank(t *testing.T) {
 	a, _ := entity.NewBankAccount(me.ID, "itau", "", 1, 9)
 	if err := (persistence.BankAccountRepository{DB: db}).Create(ctx, a); !errors.Is(err, domainerr.ErrValidation) {
 		t.Errorf("unknown bank code = %v, want validation error (FK)", err)
+	}
+}
+
+func TestBankAccountRepositoryPages(t *testing.T) {
+	db := openTestDB(t)
+	repo := persistence.BankAccountRepository{DB: db}
+	ctx, me := ownerContext(t, db, "me@example.com")
+	var ids []string
+	for range 3 {
+		ids = append(ids, storedAccount(t, db, ctx, me).ID.String())
+	}
+	page, err := repo.ListByUser(ctx, me.ID, repository.Page{Offset: 2, Limit: 2})
+	if err != nil || page.Total != 3 || len(page.Items) != 1 || page.Items[0].ID.String() != ids[2] {
+		t.Errorf("last page = %+v, %v (oldest first)", page, err)
 	}
 }

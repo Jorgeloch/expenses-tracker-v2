@@ -27,9 +27,13 @@ type ProcessInvoiceImport struct {
 	Accounts repository.IBankAccountRepository
 	Cards    repository.ICardRepository
 	Expenses repository.IExpenseRepository
-	Parser   application.InvoiceParser
-	Files    application.FileStore
-	Hub      application.ProgressHub
+	// Recurring and Overrides give the subscriptions charged to the account, so their
+	// charges are matched instead of offered again.
+	Recurring repository.IRecurringExpenseRepository
+	Overrides repository.IOccurrenceOverrideRepository
+	Parser    application.InvoiceParser
+	Files     application.FileStore
+	Hub       application.ProgressHub
 }
 
 // Execute processes the import. ctx is the queue's context: canceling it stops the parser,
@@ -40,6 +44,11 @@ func (uc ProcessInvoiceImport) Execute(ctx context.Context, userID, importID val
 	// Saving the outcome must work even after ctx is canceled by a shutdown.
 	store := actor.WithUser(context.WithoutCancel(ctx), userID)
 	imp, err := uc.Imports.FindByID(store, userID, importID)
+	if errors.Is(err, domainerr.ErrNotFound) {
+		// The account was erased while the job waited: nothing to process.
+		slog.InfoContext(store, "queued invoice import no longer exists", "import", importID.String())
+		return
+	}
 	if err != nil {
 		slog.ErrorContext(store, "loading a queued invoice import", "import", importID.String(), "error", err)
 		return
@@ -76,7 +85,7 @@ func (uc ProcessInvoiceImport) run(ctx, store context.Context, imp *entity.Invoi
 	if err != nil {
 		return err
 	}
-	cards, err := uc.Cards.ListByBankAccount(store, userID, account.ID)
+	cards, err := uc.Cards.ListByBankAccount(store, userID, account.ID, repository.All)
 	if err != nil {
 		return err
 	}
@@ -90,11 +99,37 @@ func (uc ProcessInvoiceImport) run(ctx, store context.Context, imp *entity.Invoi
 	if err != nil {
 		return err
 	}
-	rows, err := service.Reconcile(account, cards, lines, stored, competence)
+	records := service.BillRecords{Expenses: stored}
+	if records.Recurring, records.Overrides, err = uc.recurringOn(store, userID, account.ID, competence); err != nil {
+		return err
+	}
+	rows, err := service.Reconcile(account, cards.Items, lines, records, competence)
 	if err != nil {
 		return err
 	}
 	return uc.advance(store, imp, func() error { return imp.Conclude(competence, rows) })
+}
+
+// recurringOn loads the recurring expenses charged to the account around the bill, with
+// their overrides.
+func (uc ProcessInvoiceImport) recurringOn(ctx context.Context, userID, accountID valueobject.ID, competence valueobject.YearMonth) ([]entity.RecurringExpense, []entity.OccurrenceOverride, error) {
+	all, err := uc.Recurring.ListInRange(ctx, userID, competence.AddMonths(-2).FirstDay(), competence.AddMonths(2).FirstDay())
+	if err != nil {
+		return nil, nil, err
+	}
+	var charged []entity.RecurringExpense
+	var ids []valueobject.ID
+	for _, re := range all {
+		if re.BankAccountID != nil && *re.BankAccountID == accountID {
+			charged = append(charged, re)
+			ids = append(ids, re.ID)
+		}
+	}
+	if len(ids) == 0 {
+		return nil, nil, nil
+	}
+	overrides, err := uc.Overrides.ListByParents(ctx, entity.OverrideOfRecurringExpense, ids)
+	return charged, overrides, err
 }
 
 // advance applies a status change, saves it and publishes it.

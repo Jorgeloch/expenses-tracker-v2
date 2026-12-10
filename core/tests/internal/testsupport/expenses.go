@@ -13,6 +13,8 @@ import (
 // with its installments.
 type InMemoryExpenses struct {
 	Table[repository.ExpenseWithInstallments]
+	// Tags answers the tag filter; NewRepositories shares it with the assignments fake.
+	Tags *InMemoryTagAssignments
 }
 
 func ownedExpense(userID, id valueobject.ID) func(repository.ExpenseWithInstallments) bool {
@@ -36,16 +38,21 @@ func (r *InMemoryExpenses) FindByID(_ context.Context, userID, id valueobject.ID
 }
 
 // ListByUser implements repository.IExpenseRepository.
-func (r *InMemoryExpenses) ListByUser(_ context.Context, userID valueobject.ID, f repository.ExpenseFilter) ([]repository.ExpenseWithInstallments, error) {
+func (r *InMemoryExpenses) ListByUser(ctx context.Context, userID valueobject.ID, f repository.ExpenseFilter, page repository.Page) (repository.Paged[repository.ExpenseWithInstallments], error) {
+	var tagged []valueobject.ID
+	if f.Tags != nil && r.Tags != nil {
+		tagged, _ = r.Tags.ItemsWithTags(ctx, userID, valueobject.TaggedExpense, *f.Tags)
+	}
 	out := r.live(func(e repository.ExpenseWithInstallments) bool {
 		x := e.Expense
 		return x.UserID == userID &&
 			(f.From == nil || !x.Date.Before(*f.From)) &&
 			(f.To == nil || !x.Date.After(*f.To)) &&
-			(f.BankAccountID == nil || (x.BankAccountID != nil && *x.BankAccountID == *f.BankAccountID))
+			(f.BankAccountID == nil || (x.BankAccountID != nil && *x.BankAccountID == *f.BankAccountID)) &&
+			(f.Tags == nil || slices.Contains(tagged, x.ID))
 	})
 	slices.SortStableFunc(out, func(a, b repository.ExpenseWithInstallments) int { return b.Expense.Date.Compare(a.Expense.Date) })
-	return out, nil
+	return pageOf(out, page), nil
 }
 
 // SoftDelete implements repository.IExpenseRepository.

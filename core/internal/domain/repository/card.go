@@ -13,8 +13,8 @@ type ICardRepository interface {
 	// the same last digits. So does Update.
 	Create(ctx context.Context, card entity.Card) error
 	FindByID(ctx context.Context, userID, id valueobject.ID) (entity.Card, error)
-	// ListByBankAccount returns the account's cards ordered by last digits.
-	ListByBankAccount(ctx context.Context, userID, bankAccountID valueobject.ID) ([]entity.Card, error)
+	// ListByBankAccount returns a page of the account's cards ordered by last digits.
+	ListByBankAccount(ctx context.Context, userID, bankAccountID valueobject.ID, page Page) (Paged[entity.Card], error)
 	Update(ctx context.Context, card entity.Card) error
 	SoftDelete(ctx context.Context, userID, id valueobject.ID) error
 	// SoftDeleteByBankAccount deletes every card of the account (cascade on account delete).

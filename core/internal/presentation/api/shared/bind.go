@@ -22,13 +22,14 @@ func BindQuery(c *gin.Context, dst any) bool {
 	return true
 }
 
-// Respond writes status with body, or the mapped error when err is set.
-func Respond(c *gin.Context, status int, body any, err error) {
+// Respond writes status with data in the Response envelope, or the mapped error when err
+// is set.
+func Respond(c *gin.Context, status int, data any, err error) {
 	if err != nil {
 		RespondError(c, err)
 		return
 	}
-	c.JSON(status, body)
+	c.JSON(status, NewResponse(status, data))
 }
 
 // RespondNoContent writes 204, or the mapped error when err is set.

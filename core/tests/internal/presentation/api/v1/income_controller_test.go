@@ -63,3 +63,67 @@ func TestIncomeFlow(t *testing.T) {
 		t.Errorf("only the bonus should be left, got %v", occ)
 	}
 }
+
+func TestIncomeTags(t *testing.T) {
+	srv := ts.NewServer(t, ts.ServerOptions{})
+	token := ts.RegisterAndLogin(t, srv)
+	work := ts.MustCall(t, srv, http.StatusCreated, http.MethodPost, "/api/v1/tags", token, `{"name":"Work"}`)["id"].(string)
+	lu := ts.MustCall(t, srv, http.StatusCreated, http.MethodPost, "/api/v1/tags", token, `{"name":"Luiza","isPerson":true}`)["id"].(string)
+
+	in := ts.MustCall(t, srv, http.StatusCreated, http.MethodPost, "/api/v1/incomes", token,
+		`{"description":"Salary","amount":"5000.00","recurring":true,"recurrence":{"frequency":"MONTHLY","interval":1,"start":"2026-06-05"}}`)
+	if tags, ok := in["tags"].([]any); !ok || len(tags) != 0 {
+		t.Errorf("tags must be [] when there are none: %v", in["tags"])
+	}
+	path := "/api/v1/incomes/" + in["id"].(string) + "/tags"
+	if got := ts.MustCall(t, srv, http.StatusOK, http.MethodPut, path, token, `{"tags":[{"tagId":"`+work+`"}]}`); len(got["tags"].([]any)) != 1 {
+		t.Errorf("set = %v", got)
+	}
+	if status, _ := ts.Call(t, srv, http.MethodPut, path, token, `{"tags":[{"tagId":"`+lu+`","share":{"percent":"10"}}]}`); status != http.StatusUnprocessableEntity {
+		t.Errorf("a share on an income = %d, want 422", status)
+	}
+	_, list := ts.CallList(t, srv, http.MethodGet, "/api/v1/incomes?from=2026-06-01&to=2026-07-31&tags="+work, token, "")
+	if len(list) != 2 || len(list[0]["tags"].([]any)) != 1 {
+		t.Errorf("occurrences carry the series' tags: %v", list)
+	}
+	if _, list := ts.CallList(t, srv, http.MethodGet, "/api/v1/incomes?from=2026-06-01&to=2026-07-31&tags="+lu, token, ""); len(list) != 0 {
+		t.Errorf("filter = %v", list)
+	}
+}
+
+func TestIncomeTagFilters(t *testing.T) {
+	srv := ts.NewServer(t, ts.ServerOptions{})
+	token := ts.RegisterAndLogin(t, srv)
+	a := ts.MustCall(t, srv, http.StatusCreated, http.MethodPost, "/api/v1/tags", token, `{"name":"A"}`)["id"].(string)
+	b := ts.MustCall(t, srv, http.StatusCreated, http.MethodPost, "/api/v1/tags", token, `{"name":"B"}`)["id"].(string)
+	mk := func(name string) string {
+		return ts.MustCall(t, srv, http.StatusCreated, http.MethodPost, "/api/v1/incomes", token,
+			`{"description":"`+name+`","amount":"10.00","recurring":true,"recurrence":{"frequency":"MONTHLY","interval":1,"start":"2026-06-05"}}`)["id"].(string)
+	}
+	first, second := mk("First"), mk("Second")
+	ts.MustCall(t, srv, http.StatusOK, http.MethodPut, "/api/v1/incomes/"+first+"/tags", token, `{"tags":[{"tagId":"`+a+`"},{"tagId":"`+b+`"}]}`)
+	ts.MustCall(t, srv, http.StatusOK, http.MethodPut, "/api/v1/incomes/"+second+"/tags", token, `{"tags":[{"tagId":"`+a+`"}]}`)
+
+	base := "/api/v1/incomes?from=2026-06-01&to=2026-07-31"
+	count := func(q string) int {
+		status, page := ts.CallPage(t, srv, http.MethodGet, base+q, token, "")
+		if status != http.StatusOK {
+			t.Fatalf("%s = %d", q, status)
+		}
+		return page.TotalItems
+	}
+	if n := count("&tags=" + a); n != 4 {
+		t.Errorf("tag A = %d occurrences, want 4", n)
+	}
+	if n := count("&tags=" + b); n != 2 {
+		t.Errorf("tag B = %d, want 2", n)
+	}
+	if n := count("&tags=" + a + "," + b + "&tagMatch=all"); n != 2 {
+		t.Errorf("A and B = %d, want 2", n)
+	}
+	for _, q := range []string{"&tags=nope", "&tags=" + a + "&tagMatch=bad"} {
+		if status, _ := ts.Call(t, srv, http.MethodGet, base+q, token, ""); status != http.StatusUnprocessableEntity {
+			t.Errorf("%s = %d, want 422", q, status)
+		}
+	}
+}

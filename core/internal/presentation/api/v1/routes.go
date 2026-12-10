@@ -13,7 +13,12 @@ import (
 	"github.com/jorgeloch/expreses_tracker/core/internal/application/expense"
 	"github.com/jorgeloch/expreses_tracker/core/internal/application/income"
 	"github.com/jorgeloch/expreses_tracker/core/internal/application/invoiceimport"
+	"github.com/jorgeloch/expreses_tracker/core/internal/application/projection"
+	"github.com/jorgeloch/expreses_tracker/core/internal/application/receivable"
 	"github.com/jorgeloch/expreses_tracker/core/internal/application/recurringexpense"
+	"github.com/jorgeloch/expreses_tracker/core/internal/application/report"
+	"github.com/jorgeloch/expreses_tracker/core/internal/application/tag"
+	"github.com/jorgeloch/expreses_tracker/core/internal/application/tagrule"
 	"github.com/jorgeloch/expreses_tracker/core/internal/application/user"
 	"github.com/jorgeloch/expreses_tracker/core/internal/presentation/api/shared"
 )
@@ -28,6 +33,8 @@ type Deps struct {
 	GetMe        user.GetMe
 	UpdateMe     user.UpdateMe
 	DeleteMe     user.DeleteMe
+	// CheckActiveUser makes a deleted account's token useless on every authenticated route.
+	CheckActiveUser user.CheckActiveUser
 
 	ListBanks bank.ListBanks
 
@@ -42,10 +49,11 @@ type Deps struct {
 	UpdateCard card.UpdateCard
 	DeleteCard card.DeleteCard
 
-	CreateExpense expense.CreateExpense
-	ListExpenses  expense.ListExpenses
-	GetExpense    expense.GetExpense
-	DeleteExpense expense.DeleteExpense
+	CreateExpense  expense.CreateExpense
+	ListExpenses   expense.ListExpenses
+	GetExpense     expense.GetExpense
+	DeleteExpense  expense.DeleteExpense
+	SetExpenseTags expense.SetExpenseTags
 
 	CreateIncome          income.CreateIncome
 	ListIncomes           income.ListIncomes
@@ -56,6 +64,7 @@ type Deps struct {
 	DeleteIncome          income.DeleteIncome
 	SetIncomeOccurrence   income.SetIncomeOccurrence
 	ClearIncomeOccurrence income.ClearIncomeOccurrence
+	SetIncomeTags         income.SetIncomeTags
 
 	CreateRecurringExpense          recurringexpense.CreateRecurringExpense
 	ListRecurringExpenses           recurringexpense.ListRecurringExpenses
@@ -66,6 +75,20 @@ type Deps struct {
 	DeleteRecurringExpense          recurringexpense.DeleteRecurringExpense
 	SetRecurringExpenseOccurrence   recurringexpense.SetRecurringExpenseOccurrence
 	ClearRecurringExpenseOccurrence recurringexpense.ClearRecurringExpenseOccurrence
+	SetRecurringExpenseTags         recurringexpense.SetRecurringExpenseTags
+
+	CreateTag tag.CreateTag
+	ListTags  tag.ListTags
+	GetTag    tag.GetTag
+	UpdateTag tag.UpdateTag
+	DeleteTag tag.DeleteTag
+
+	CreateTagRule tagrule.CreateTagRule
+	ListTagRules  tagrule.ListTagRules
+	GetTagRule    tagrule.GetTagRule
+	UpdateTagRule tagrule.UpdateTagRule
+	DeleteTagRule tagrule.DeleteTagRule
+	ApplyTagRules tagrule.ApplyTagRules
 
 	UploadInvoice        invoiceimport.UploadInvoice
 	ListInvoiceImports   invoiceimport.ListInvoiceImports
@@ -73,11 +96,18 @@ type Deps struct {
 	WatchInvoiceImport   invoiceimport.WatchInvoiceImport
 	ConfirmInvoiceImport invoiceimport.ConfirmInvoiceImport
 
+	GetProjection      projection.GetProjection
+	GetProjectionMonth projection.GetProjectionMonth
+
+	ListReceivables     receivable.ListReceivables
+	ListReceivableLines receivable.ListReceivableLines
+	GetTagReport        report.GetTagReport
+
 	Tokens shared.TokenVerifier
 }
 
 // Mount registers every v1 route under BasePath. Every route except register and login
-// needs a bearer token.
+// needs a bearer token of an account that still exists.
 func Mount(r gin.IRouter, deps Deps) {
 	v1 := r.Group(BasePath)
 
@@ -85,7 +115,7 @@ func Mount(r gin.IRouter, deps Deps) {
 	v1.POST("/auth/register", users.Register)
 	v1.POST("/auth/login", users.Login)
 
-	authed := v1.Group("", shared.RequireAuth(deps.Tokens))
+	authed := v1.Group("", shared.RequireAuth(deps.Tokens), shared.RequireActiveUser(deps.CheckActiveUser))
 	authed.GET("/me", users.GetMe)
 	authed.PATCH("/me", users.UpdateMe)
 	authed.DELETE("/me", users.DeleteMe)
@@ -110,6 +140,23 @@ func Mount(r gin.IRouter, deps Deps) {
 	authed.GET("/expenses", expenses.List)
 	authed.GET("/expenses/:id", expenses.Get)
 	authed.DELETE("/expenses/:id", expenses.Delete)
+	authed.PUT("/expenses/:id/tags", expenses.SetTags)
+
+	tags := NewTagController(deps)
+	authed.POST("/tags", tags.Create)
+	authed.GET("/tags", tags.List)
+	authed.GET("/tags/:id", tags.Get)
+	authed.PATCH("/tags/:id", tags.Update)
+	authed.DELETE("/tags/:id", tags.Delete)
+
+	rules := NewTagRuleController(deps)
+	authed.POST("/tag-rules", rules.Create)
+	authed.GET("/tag-rules", rules.List)
+	// Registered before /tag-rules/:id so "apply" is never read as an ID.
+	authed.POST("/tag-rules/apply", rules.Apply)
+	authed.GET("/tag-rules/:id", rules.Get)
+	authed.PATCH("/tag-rules/:id", rules.Update)
+	authed.DELETE("/tag-rules/:id", rules.Delete)
 
 	mountSeries(authed.Group("/incomes"), NewIncomeController(deps))
 	mountSeries(authed.Group("/recurring-expenses"), NewRecurringExpenseController(deps))
@@ -120,6 +167,16 @@ func Mount(r gin.IRouter, deps Deps) {
 	authed.GET("/imports/:id", imports.Get)
 	authed.GET("/imports/:id/events", imports.Events)
 	authed.POST("/imports/:id/confirm", imports.Confirm)
+
+	projections := NewProjectionController(deps)
+	authed.GET("/projection", projections.Get)
+	authed.GET("/projection/:month", projections.Month)
+
+	receivables := NewReceivableController(deps)
+	authed.GET("/receivables", receivables.List)
+	authed.GET("/receivables/:tagId", receivables.Lines)
+
+	authed.GET("/reports/tags", NewReportController(deps).Tags)
 }
 
 // seriesController is what incomes and recurring expenses have in common.
@@ -133,6 +190,7 @@ type seriesController interface {
 	Delete(*gin.Context)
 	SetOccurrence(*gin.Context)
 	ClearOccurrence(*gin.Context)
+	SetTags(*gin.Context)
 }
 
 // mountSeries registers the routes of a recurring resource on its group.
@@ -146,4 +204,5 @@ func mountSeries(g *gin.RouterGroup, ctl seriesController) {
 	g.DELETE("/:id", ctl.Delete)
 	g.PUT("/:id/occurrences/:date", ctl.SetOccurrence)
 	g.DELETE("/:id/occurrences/:date", ctl.ClearOccurrence)
+	g.PUT("/:id/tags", ctl.SetTags)
 }

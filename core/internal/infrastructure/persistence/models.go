@@ -15,5 +15,9 @@ func Models() []any {
 		&occurrenceOverrideModel{},
 		&invoiceImportModel{},
 		&invoiceImportRowModel{},
+		&tagModel{},
+		&tagRuleModel{},
+		&tagRuleActionModel{},
+		&tagAssignmentModel{},
 	}
 }

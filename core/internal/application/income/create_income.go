@@ -5,16 +5,21 @@ import (
 
 	"github.com/jorgeloch/expreses_tracker/core/internal/application"
 	"github.com/jorgeloch/expreses_tracker/core/internal/application/actor"
+	appdto "github.com/jorgeloch/expreses_tracker/core/internal/application/dto"
 	"github.com/jorgeloch/expreses_tracker/core/internal/application/income/dto"
+	"github.com/jorgeloch/expreses_tracker/core/internal/application/tagging"
 	"github.com/jorgeloch/expreses_tracker/core/internal/domain/domainerr"
 	"github.com/jorgeloch/expreses_tracker/core/internal/domain/entity"
 	"github.com/jorgeloch/expreses_tracker/core/internal/domain/repository"
 	"github.com/jorgeloch/expreses_tracker/core/internal/domain/valueobject"
 )
 
-// CreateIncome records a standalone income or starts a recurring series.
+// CreateIncome records a standalone income or starts a recurring series; the tag rules tag
+// the new income (its series).
 type CreateIncome struct {
 	Incomes repository.IIncomeRepository
+	Tagger  tagging.Tagger
+	Tx      application.TxManager
 }
 
 // Execute checks that the recurring flag matches the fields sent.
@@ -55,8 +60,21 @@ func (uc CreateIncome) Execute(ctx context.Context, in dto.CreateIncomeRequestDT
 		}
 	}
 
-	if err := uc.Incomes.Create(ctx, income); err != nil {
+	var tags []appdto.ItemTagDTO
+	err = uc.Tx.WithinTx(ctx, func(ctx context.Context) error {
+		if err := uc.Incomes.Create(ctx, income); err != nil {
+			return err
+		}
+		// The rules tag the new series, in the same transaction.
+		if err := uc.Tagger.TagNew(ctx, userID, tagging.IncomeItem(income)); err != nil {
+			return err
+		}
+		var err error
+		tags, err = uc.Tagger.LoadOne(ctx, userID, valueobject.TaggedIncome, income.SeriesID)
+		return err
+	})
+	if err != nil {
 		return dto.IncomeDTO{}, err
 	}
-	return toIncomeDTO(income), nil
+	return toIncomeDTO(income, tags), nil
 }

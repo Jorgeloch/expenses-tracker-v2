@@ -35,12 +35,15 @@ func RespondError(c *gin.Context, err error) {
 			"method", c.Request.Method, "path", c.FullPath(), "error", err)
 	}
 
-	c.AbortWithStatusJSON(status, ErrorResponse{Error: ErrorDetail{Code: code, Message: message}})
+	WriteError(c, status, code, message)
 }
 
-// RespondBadRequest is used when the request body can't be decoded at all.
+// WriteError aborts the request with the error envelope.
+func WriteError(c *gin.Context, status int, code, message string) {
+	c.AbortWithStatusJSON(status, NewErrorResponse(code, message))
+}
+
+// RespondBadRequest is used when the request body or query string can't be decoded at all.
 func RespondBadRequest(c *gin.Context, err error) {
-	c.AbortWithStatusJSON(http.StatusBadRequest, ErrorResponse{
-		Error: ErrorDetail{Code: "bad_request", Message: "invalid request body: " + err.Error()},
-	})
+	WriteError(c, http.StatusBadRequest, "bad_request", "invalid request: "+err.Error())
 }

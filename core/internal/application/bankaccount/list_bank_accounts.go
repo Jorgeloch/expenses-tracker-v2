@@ -3,8 +3,10 @@ package bankaccount
 import (
 	"context"
 
+	"github.com/jorgeloch/expreses_tracker/core/internal/application"
 	"github.com/jorgeloch/expreses_tracker/core/internal/application/actor"
 	"github.com/jorgeloch/expreses_tracker/core/internal/application/bankaccount/dto"
+	appdto "github.com/jorgeloch/expreses_tracker/core/internal/application/dto"
 	"github.com/jorgeloch/expreses_tracker/core/internal/domain/repository"
 )
 
@@ -13,19 +15,19 @@ type ListBankAccounts struct {
 	Accounts repository.IBankAccountRepository
 }
 
-// Execute lists the accounts, oldest first.
-func (uc ListBankAccounts) Execute(ctx context.Context) ([]dto.BankAccountDTO, error) {
+// Execute lists a page of the accounts, oldest first.
+func (uc ListBankAccounts) Execute(ctx context.Context, in dto.ListBankAccountsRequestDTO) (appdto.PageDTO[dto.BankAccountDTO], error) {
 	userID, err := actor.Require(ctx)
 	if err != nil {
-		return nil, err
+		return appdto.PageDTO[dto.BankAccountDTO]{}, err
 	}
-	accounts, err := uc.Accounts.ListByUser(ctx, userID)
+	page, err := application.ParsePage(in.PageRequestDTO)
 	if err != nil {
-		return nil, err
+		return appdto.PageDTO[dto.BankAccountDTO]{}, err
 	}
-	out := make([]dto.BankAccountDTO, len(accounts))
-	for i, a := range accounts {
-		out[i] = toBankAccountDTO(a)
+	accounts, err := uc.Accounts.ListByUser(ctx, userID, page.Repository())
+	if err != nil {
+		return appdto.PageDTO[dto.BankAccountDTO]{}, err
 	}
-	return out, nil
+	return application.MapPage(accounts, page, toBankAccountDTO), nil
 }

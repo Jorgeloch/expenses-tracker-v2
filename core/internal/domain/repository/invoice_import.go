@@ -12,8 +12,8 @@ type IInvoiceImportRepository interface {
 	Create(ctx context.Context, imp entity.InvoiceImport) error
 	// FindByID returns the import with its rows ordered by position.
 	FindByID(ctx context.Context, userID, id valueobject.ID) (entity.InvoiceImport, error)
-	// ListByUser returns the user's imports without rows, newest first.
-	ListByUser(ctx context.Context, userID valueobject.ID) ([]entity.InvoiceImport, error)
+	// ListByUser returns a page of the user's imports without rows, newest first.
+	ListByUser(ctx context.Context, userID valueobject.ID, page Page) (Paged[entity.InvoiceImport], error)
 	// Update saves the status, competence and error. When the import has rows and none are
 	// stored yet, it stores them too.
 	Update(ctx context.Context, imp entity.InvoiceImport) error
